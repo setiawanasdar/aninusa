@@ -119,13 +119,10 @@ export default async function MangaHomePage({ searchParams }: MangaPageProps) {
     <div className="container-page py-6 sm:py-8 space-y-10 sm:space-y-12">
       {/* Featured Hero Banner (Page 1 of 'all' tab) */}
       {page === 1 && tab === "all" && featured && (
-        <section className="relative overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-r from-ink-950 via-ink-900 to-ink-950 p-6 sm:p-10 shadow-2xl">
-          <div className="absolute -right-20 -top-20 h-72 w-72 rounded-full bg-accent/15 blur-3xl" />
-          <div className="absolute -left-20 -bottom-20 h-72 w-72 rounded-full bg-blue-500/10 blur-3xl" />
-
-          <div className="relative z-10 flex flex-col md:flex-row items-center gap-6 md:gap-10">
-            {/* Poster with glow */}
-            <div className="relative aspect-[2/3] w-40 sm:w-48 shrink-0 overflow-hidden rounded-xl border border-white/15 shadow-2xl">
+        <section className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-br from-ink-850 via-ink-900 to-ink-950 p-6 sm:p-8 shadow-card">
+          <div className="relative z-10 flex flex-col md:flex-row items-center gap-6 md:gap-8">
+            {/* Poster */}
+            <div className="relative aspect-[2/3] w-36 sm:w-44 shrink-0 overflow-hidden rounded-xl border border-white/10 shadow-xl">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={featured.thumbnail}
@@ -140,25 +137,26 @@ export default async function MangaHomePage({ searchParams }: MangaPageProps) {
             </div>
 
             {/* Content Details */}
-            <div className="flex-1 text-center md:text-left space-y-3.5">
+            <div className="flex-1 text-center md:text-left space-y-3">
               <div className="flex flex-wrap items-center justify-center md:justify-start gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-accent/40 bg-accent/20 px-3 py-1 text-xs font-bold text-accent">
-                  <Sparkles className="h-3.5 w-3.5" />
-                  Rekomendasi Utama
-                </span>
+                {featured.type && (
+                  <span className="rounded-md border border-white/10 bg-white/[0.06] px-2.5 py-0.5 text-xs font-semibold text-white/80">
+                    {featured.type}
+                  </span>
+                )}
                 {featured.genre && (
-                  <span className="rounded-full border border-white/10 bg-white/[0.05] px-2.5 py-0.5 text-xs font-medium text-white/70">
+                  <span className="rounded-md border border-white/10 bg-white/[0.04] px-2.5 py-0.5 text-xs font-medium text-white/70">
                     {featured.genre}
                   </span>
                 )}
               </div>
 
-              <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-white leading-tight">
+              <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-white leading-tight">
                 {featured.title}
               </h1>
 
               {featured.description && (
-                <p className="text-xs sm:text-sm text-white/70 line-clamp-3 max-w-2xl leading-relaxed">
+                <p className="text-xs sm:text-sm text-white/65 line-clamp-3 max-w-2xl leading-relaxed">
                   {featured.description}
                 </p>
               )}
@@ -166,7 +164,7 @@ export default async function MangaHomePage({ searchParams }: MangaPageProps) {
               <div className="pt-2 flex flex-wrap items-center justify-center md:justify-start gap-3">
                 <Link
                   href={`/manga/${featured.slug}`}
-                  className="flex items-center gap-2 rounded-xl bg-accent px-5 py-2.5 text-xs sm:text-sm font-bold text-white transition-all hover:bg-accent/80 hover:shadow-lg hover:shadow-accent/25"
+                  className="btn-primary px-5 py-2.5 text-xs sm:text-sm"
                 >
                   <BookOpen className="h-4 w-4" />
                   Mulai Baca
@@ -175,7 +173,7 @@ export default async function MangaHomePage({ searchParams }: MangaPageProps) {
                 {featured.latestChapter && (
                   <Link
                     href={`/manga/read/${featured.latestChapter.chapterSlug}?comic=${featured.slug}`}
-                    className="flex items-center gap-2 rounded-xl border border-white/15 bg-ink-800 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-ink-750 transition-colors"
+                    className="btn-secondary px-4 py-2.5 text-xs sm:text-sm"
                   >
                     <Sparkles className="h-4 w-4 text-accent" />
                     {featured.latestChapter.title}

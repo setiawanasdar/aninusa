@@ -25,7 +25,7 @@ export function MangaCard({ manga, priority = false }: MangaCardProps) {
       : "bg-blue-500/20 text-blue-300 border-blue-500/40";
 
   return (
-    <article className="group/manga relative flex flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-ink-900 shadow-md transition-all duration-300 hover:-translate-y-1 hover:border-accent/40 hover:shadow-xl hover:shadow-accent/10">
+    <article className="group/manga relative flex flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-ink-900 shadow-card transition-all duration-300 hover:-translate-y-1 hover:border-accent/40 hover:shadow-card-hover">
       <Link
         href={`/manga/${manga.slug}`}
         className="relative block aspect-[2/3] w-full overflow-hidden bg-ink-950 focus:outline-none"
@@ -50,18 +50,18 @@ export function MangaCard({ manga, priority = false }: MangaCardProps) {
           </div>
         )}
 
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-black/30" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-black/30 opacity-90" />
 
         {/* Top Badges */}
         <div className="absolute left-2 top-2 flex flex-wrap items-center gap-1.5">
           {manga.rank !== undefined && (
-            <span className="flex h-5 items-center gap-0.5 rounded-md bg-accent px-1.5 text-[10px] font-black text-white shadow-md">
+            <span className="flex h-5 items-center gap-0.5 rounded-md bg-accent px-1.5 text-[10px] font-black text-white shadow-sm">
               <Flame className="h-3 w-3 fill-current" />
               #{manga.rank}
             </span>
           )}
           <span
-            className={`flex h-5 items-center rounded-md border px-1.5 text-[10px] font-bold uppercase tracking-wider backdrop-blur-md ${badgeStyle}`}
+            className={`flex h-5 items-center rounded-md border px-1.5 text-[10px] font-bold uppercase tracking-wider backdrop-blur-md shadow-sm ${badgeStyle}`}
           >
             {manga.type || "Manga"}
           </span>
@@ -69,7 +69,7 @@ export function MangaCard({ manga, priority = false }: MangaCardProps) {
 
         {/* Center Hover Action Icon */}
         <span className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-0 transition-opacity duration-300 group-hover/manga:opacity-100">
-          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-accent/95 text-white shadow-xl shadow-accent/40 backdrop-blur-sm transition-transform duration-300 group-hover/manga:scale-110">
+          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-accent/95 text-white shadow-xl shadow-accent/30 backdrop-blur-sm transition-transform duration-300 group-hover/manga:scale-110">
             <BookOpen className="h-5 w-5" aria-hidden="true" />
           </span>
         </span>
@@ -77,11 +77,11 @@ export function MangaCard({ manga, priority = false }: MangaCardProps) {
         {/* Bottom Metadata on Image */}
         <div className="absolute bottom-2 left-2 right-2 flex items-center justify-between text-[11px] font-medium text-white/90">
           {manga.genre ? (
-            <span className="rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-medium backdrop-blur-md">
+            <span className="rounded bg-black/75 px-1.5 py-0.5 text-[10px] font-medium backdrop-blur-md border border-white/10">
               {manga.genre}
             </span>
           ) : manga.views ? (
-            <span className="flex items-center gap-1 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-medium backdrop-blur-md">
+            <span className="flex items-center gap-1 rounded bg-black/75 px-1.5 py-0.5 text-[10px] font-medium backdrop-blur-md border border-white/10">
               <Eye className="h-3 w-3 text-white/70" />
               {manga.views}
             </span>
@@ -90,7 +90,7 @@ export function MangaCard({ manga, priority = false }: MangaCardProps) {
           )}
 
           {manga.latestChapter && (
-            <span className="rounded-md bg-accent/90 px-1.5 py-0.5 text-[10px] font-bold text-white shadow backdrop-blur-sm">
+            <span className="rounded-md bg-accent px-1.5 py-0.5 text-[10px] font-bold text-white shadow-sm">
               {manga.latestChapter.title.replace(/Chapter\s*/i, "Ch. ")}
             </span>
           )}
@@ -105,7 +105,7 @@ export function MangaCard({ manga, priority = false }: MangaCardProps) {
         </h3>
 
         {manga.description && (
-          <p className="mt-1 line-clamp-1 text-[11px] text-white/45">
+          <p className="mt-1 line-clamp-1 text-[11px] text-white/60">
             {manga.description}
           </p>
         )}

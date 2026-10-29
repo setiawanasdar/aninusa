@@ -29,49 +29,49 @@ export function AnimeCard({ anime, priority = false, size = "default", showProgr
     <article className="group/card relative">
       <Link
         href={`/anime/${anime.slug}`}
-        className="block overflow-hidden rounded-lg border border-white/[0.07] bg-ink-800 shadow-card transition-transform duration-200 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        className="block overflow-hidden rounded-xl border border-white/[0.08] bg-ink-900 shadow-card transition-all duration-300 hover:-translate-y-1 hover:border-accent/40 hover:shadow-card-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         aria-label={`${anime.title}${anime.year ? ` (${anime.year})` : ""}`}
       >
-        <div className="relative aspect-[2/3] w-full overflow-hidden bg-ink-750">
+        <div className="relative aspect-[2/3] w-full overflow-hidden bg-ink-950">
           {anime.poster ? (
             <Image
               src={anime.poster}
               alt={`Poster ${anime.title}`}
               fill
-              sizes="(max-width: 640px) 42vw, (max-width: 1024px) 24vw, 15vw"
-              className="object-cover transition-transform duration-500 group-hover/card:scale-[1.04]"
+              sizes="(max-width: 640px) 44vw, (max-width: 1024px) 24vw, 15vw"
+              className="object-cover transition-transform duration-500 group-hover/card:scale-105"
               priority={priority}
               loading={priority ? "eager" : "lazy"}
             />
           ) : (
-            <div className="flex h-full items-center justify-center bg-ink-700 text-xs text-white/30">
+            <div className="flex h-full items-center justify-center bg-ink-850 text-xs text-white/30">
               Tanpa poster
             </div>
           )}
 
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-black/0 to-black/10 opacity-80" />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-black/10 opacity-90" />
 
           {anime.score !== null && (
-            <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded bg-black/75 px-1.5 py-0.5 text-[11px] font-semibold text-amber-300 backdrop-blur-sm">
+            <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-md bg-black/80 px-2 py-0.5 text-[11px] font-bold text-amber-300 backdrop-blur-md border border-amber-400/20 shadow-sm">
               <Star className="h-3 w-3 fill-current" aria-hidden="true" />
               {anime.score.toFixed(1)}
             </span>
           )}
 
           {episodeLabel && (
-            <span className="absolute right-2 top-2 rounded bg-accent px-1.5 py-0.5 text-[11px] font-bold text-white">
+            <span className="absolute right-2 top-2 rounded-md bg-accent px-2 py-0.5 text-[11px] font-bold text-white shadow-sm">
               {episodeLabel}
             </span>
           )}
 
           {anime.source?.toLowerCase().includes("sub indo") && (
-            <span className="absolute left-2 bottom-2 rounded bg-emerald-600/90 px-1.5 py-0.5 text-[10px] font-bold text-white shadow backdrop-blur-sm">
+            <span className="absolute left-2 bottom-2 rounded-md bg-emerald-600/90 px-1.5 py-0.5 text-[10px] font-bold text-white shadow-sm backdrop-blur-md">
               Sub Indo
             </span>
           )}
 
-          <span className="absolute inset-0 flex items-center justify-center opacity-0 transition-opacity duration-200 group-hover/card:opacity-100">
-            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-accent/95 shadow-lg">
+          <span className="absolute inset-0 flex items-center justify-center opacity-0 transition-opacity duration-300 group-hover/card:opacity-100">
+            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-accent/95 shadow-xl shadow-accent/30 transition-transform duration-300 group-hover/card:scale-110">
               <Play className="ml-0.5 h-5 w-5 fill-white text-white" aria-hidden="true" />
             </span>
           </span>
@@ -86,11 +86,11 @@ export function AnimeCard({ anime, priority = false, size = "default", showProgr
           )}
         </div>
 
-        <div className={size === "compact" ? "p-2" : "p-2.5"}>
-          <h3 className="line-clamp-2 text-[13px] font-semibold leading-snug text-white/95 group-hover/card:text-white">
+        <div className={size === "compact" ? "p-2" : "p-2.5 sm:p-3"}>
+          <h3 className="line-clamp-2 text-xs sm:text-[13px] font-semibold leading-snug text-white/95 group-hover/card:text-accent transition-colors">
             {anime.title}
           </h3>
-          <p className="mt-1 flex items-center gap-1.5 text-[11px] text-white/45">
+          <p className="mt-1 flex items-center gap-1.5 text-[11px] text-white/55">
             <span>{anime.type}</span>
             <span aria-hidden="true">·</span>
             <span>{statusLabel[anime.status] ?? anime.status}</span>

@@ -4,8 +4,10 @@
 
 :root {
   --accent: #ff3b5c;
-  --bg: #08080a;
-  --surface: #141419;
+  --accent-hover: #e63350;
+  --bg: #070709;
+  --surface: #121217;
+  --surface-elevated: #1a1a23;
   --muted: #9b9ba8;
   color-scheme: dark;
 }
@@ -17,7 +19,7 @@
 
   html {
     @apply bg-ink-950 text-white antialiased overflow-x-hidden max-w-full;
-    scrollbar-color: #2a2a34 transparent;
+    scrollbar-color: #242430 transparent;
     scrollbar-width: thin;
   }
 
@@ -37,8 +39,8 @@
   }
 
   ::-webkit-scrollbar {
-    width: 10px;
-    height: 10px;
+    width: 8px;
+    height: 8px;
   }
 
   ::-webkit-scrollbar-track {
@@ -46,13 +48,13 @@
   }
 
   ::-webkit-scrollbar-thumb {
-    background: #2a2a34;
+    background: #242430;
     border-radius: 999px;
-    border: 2px solid #08080a;
+    border: 2px solid #070709;
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background: #3a3a48;
+    background: #343444;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -73,19 +75,19 @@
   }
 
   .surface {
-    @apply rounded-xl border border-white/10 bg-ink-800;
+    @apply rounded-xl border border-white/[0.08] bg-ink-800 shadow-card;
   }
 
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-ink-950 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-ink-950 disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   .btn-primary {
-    @apply btn bg-accent text-white hover:bg-accent-hover;
+    @apply btn bg-accent text-white hover:bg-accent-hover shadow-sm hover:shadow-glow;
   }
 
   .btn-secondary {
-    @apply btn border border-white/20 bg-white/[0.06] text-white hover:bg-white/[0.12];
+    @apply btn border border-white/15 bg-white/[0.06] text-white hover:bg-white/[0.12];
   }
 
   .btn-ghost {
@@ -93,7 +95,7 @@
   }
 
   .input {
-    @apply w-full rounded-lg border border-white/10 bg-ink-850 px-3.5 py-2.5 text-sm text-white placeholder:text-white/40 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30;
+    @apply w-full rounded-xl border border-white/10 bg-ink-850 px-3.5 py-2.5 text-sm text-white placeholder:text-white/40 transition-colors focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30;
   }
 
   input[type="search"]::-webkit-search-decoration,

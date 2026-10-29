@@ -191,9 +191,9 @@ export function WatchView({
             />
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#16161c] px-3.5 py-2.5 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-white/[0.08] bg-ink-900 px-4 py-3 shadow-card">
             <div className="flex flex-wrap items-center gap-2">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-white/70">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-white/80">
                 <Server className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
                 <span>Pilih Server:</span>
               </div>
@@ -206,10 +206,10 @@ export function WatchView({
                       key={src.id || index}
                       type="button"
                       onClick={() => setActiveSourceIndex(index)}
-                      className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-all ${
+                      className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-all ${
                         isCurrent
                           ? "bg-accent text-white shadow-sm ring-1 ring-white/20 font-bold"
-                          : "bg-white/5 text-white/75 hover:bg-white/10 hover:text-white"
+                          : "bg-ink-850 text-white/75 hover:bg-ink-800 hover:text-white border border-white/[0.06]"
                       }`}
                     >
                       <span className="text-[11px]">{isSubIndo ? "🇮🇩" : "🌐"}</span>
@@ -250,7 +250,7 @@ export function WatchView({
                   }
                 }
               }}
-              className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-xs font-medium text-white/85 transition-colors hover:bg-white/15 hover:text-white"
+              className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-white/85 transition-colors hover:bg-white/15 hover:text-white"
             >
               <Maximize className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
               <span>Layar Penuh</span>
@@ -258,7 +258,7 @@ export function WatchView({
           </div>
 
           {sources[activeSourceIndex]?.format === "EMBED" && (
-            <div className="flex items-start gap-2 rounded-xl border border-amber-500/25 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-200 shadow-sm">
+            <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/25 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200/90 shadow-sm leading-relaxed">
               <span className="shrink-0 font-bold text-amber-400">💡 Tips Server:</span>
               <span>Jika pemutar belum berputar atau terbuka tab baru pada klik pertama, cukup tutup tab tersebut lalu tekan tombol play pada pemutar. Anda juga dapat mengganti opsi server di atas jika satu server sedang lambat.</span>
             </div>

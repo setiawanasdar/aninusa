@@ -36,13 +36,13 @@ export function AnimeRail({ title, anime, href, subtitle, priorityFirst = false 
           >
             {title}
           </h2>
-          {subtitle && <p className="mt-0.5 text-xs text-white/45">{subtitle}</p>}
+          {subtitle && <p className="mt-0.5 text-xs text-white/55">{subtitle}</p>}
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1.5">
           {href && (
             <Link
               href={href}
-              className="mr-1 hidden text-xs font-semibold text-white/55 hover:text-accent sm:block"
+              className="mr-1 text-xs font-semibold text-white/60 hover:text-accent transition-colors"
             >
               Lihat semua
             </Link>
@@ -50,7 +50,7 @@ export function AnimeRail({ title, anime, href, subtitle, priorityFirst = false 
           <button
             type="button"
             onClick={() => scroll(-1)}
-            className="rounded-md border border-white/10 bg-white/[0.04] p-1.5 text-white/60 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            className="rounded-lg border border-white/10 bg-white/[0.04] p-1.5 text-white/60 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent transition-colors"
             aria-label={`Gulir ${title} ke kiri`}
           >
             <ChevronLeft className="h-4 w-4" aria-hidden="true" />
@@ -58,7 +58,7 @@ export function AnimeRail({ title, anime, href, subtitle, priorityFirst = false 
           <button
             type="button"
             onClick={() => scroll(1)}
-            className="rounded-md border border-white/10 bg-white/[0.04] p-1.5 text-white/60 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            className="rounded-lg border border-white/10 bg-white/[0.04] p-1.5 text-white/60 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent transition-colors"
             aria-label={`Gulir ${title} ke kanan`}
           >
             <ChevronRight className="h-4 w-4" aria-hidden="true" />
@@ -68,7 +68,7 @@ export function AnimeRail({ title, anime, href, subtitle, priorityFirst = false 
 
       <div
         ref={scroller}
-        className="scroll-row -mx-1 px-1"
+        className="scroll-row -mx-1 px-1 py-1"
         role="list"
         aria-label={`Daftar ${title}`}
       >
@@ -76,7 +76,7 @@ export function AnimeRail({ title, anime, href, subtitle, priorityFirst = false 
           <div
             key={item.id}
             role="listitem"
-            className="w-[144px] shrink-0 snap-start sm:w-[160px] lg:w-[176px]"
+            className="w-[148px] shrink-0 snap-start sm:w-[165px] lg:w-[180px]"
           >
             <AnimeCard anime={item} priority={priorityFirst && index < 4} />
           </div>

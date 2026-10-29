@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BookOpen, Layers } from "lucide-react";
+import { BookOpen, ChevronRight, Layers } from "lucide-react";
 import { MANGA_GENRES } from "@/lib/manga";
 
 export const metadata: Metadata = {
@@ -9,49 +9,43 @@ export const metadata: Metadata = {
   alternates: { canonical: "/manga/genre" },
 };
 
-const GENRE_COLORS = [
-  "from-red-500/20 to-rose-600/10 border-red-500/30",
-  "from-blue-500/20 to-indigo-600/10 border-blue-500/30",
-  "from-emerald-500/20 to-green-600/10 border-emerald-500/30",
-  "from-amber-500/20 to-yellow-600/10 border-amber-500/30",
-  "from-purple-500/20 to-violet-600/10 border-purple-500/30",
-  "from-pink-500/20 to-fuchsia-600/10 border-pink-500/30",
-  "from-cyan-500/20 to-teal-600/10 border-cyan-500/30",
-  "from-orange-500/20 to-red-600/10 border-orange-500/30",
-];
-
 export default function MangaGenrePage() {
   return (
     <div className="container-page py-6 sm:py-8 space-y-6">
       <header className="space-y-2">
         <nav className="flex items-center gap-2 text-xs text-white/50" aria-label="Breadcrumb">
-          <Link href="/manga" className="hover:text-accent">
+          <Link href="/manga" className="hover:text-accent transition-colors">
             Manga & Komik
           </Link>
-          <span>/</span>
+          <span aria-hidden="true">/</span>
           <span className="text-white/80 font-medium">Genre</span>
         </nav>
 
-        <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white flex items-center gap-2">
-          <Layers className="h-6 w-6 text-accent" />
-          Genre Manga & Komik
+        <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white flex items-center gap-2.5">
+          <Layers className="h-6 w-6 text-accent" aria-hidden="true" />
+          <span>Genre Manga & Komik</span>
         </h1>
-        <p className="text-sm text-white/50">
-          Pilih genre favorit Anda untuk menemukan komik yang sesuai.
+        <p className="text-sm text-white/60">
+          Pilih genre favorit Anda untuk menemukan manga, manhwa, dan manhua pilihan.
         </p>
       </header>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-        {MANGA_GENRES.map((genre, idx) => (
+        {MANGA_GENRES.map((genre) => (
           <Link
             key={genre.slug}
             href={`/manga/genre/${genre.slug}`}
-            className={`group relative overflow-hidden rounded-xl border bg-gradient-to-br p-4 sm:p-5 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-accent/5 ${GENRE_COLORS[idx % GENRE_COLORS.length]}`}
+            className="group relative flex items-center justify-between overflow-hidden rounded-xl border border-white/[0.08] bg-ink-850 p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/40 hover:bg-ink-800 hover:shadow-card-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
-            <BookOpen className="absolute -right-2 -top-2 h-16 w-16 text-white/[0.04] transition-transform duration-500 group-hover:scale-110 group-hover:text-white/[0.08]" />
-            <span className="relative text-sm font-bold text-white/90 group-hover:text-white">
-              {genre.name}
-            </span>
+            <div className="flex items-center gap-3">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.03] text-accent transition-colors group-hover:border-accent/30 group-hover:bg-accent/10">
+                <BookOpen className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <span className="text-sm font-semibold text-white/90 transition-colors group-hover:text-white">
+                {genre.name}
+              </span>
+            </div>
+            <ChevronRight className="h-4 w-4 text-white/30 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-accent" aria-hidden="true" />
           </Link>
         ))}
       </div>

@@ -159,20 +159,20 @@ export default async function MangaDetailPage({ params }: MangaDetailPageProps) 
                 {firstChapter && (
                   <Link
                     href={`/manga/read/${firstChapter.chapterSlug}?comic=${comic.slug}`}
-                    className="flex items-center gap-2 rounded-xl bg-accent px-5 py-2.5 text-xs sm:text-sm font-bold text-white transition-all hover:bg-accent/80 hover:shadow-lg hover:shadow-accent/25"
+                    className="btn-primary px-5 py-2.5 text-xs sm:text-sm"
                   >
                     <BookOpen className="h-4 w-4" />
-                    Mulai Baca ({firstChapter.title})
+                    <span>Mulai Baca ({firstChapter.title})</span>
                   </Link>
                 )}
 
                 {latestChapter && latestChapter !== firstChapter && (
                   <Link
                     href={`/manga/read/${latestChapter.chapterSlug}?comic=${comic.slug}`}
-                    className="flex items-center gap-2 rounded-xl border border-white/15 bg-ink-800 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-ink-750"
+                    className="btn-secondary px-4 py-2.5 text-xs sm:text-sm"
                   >
                     <Sparkles className="h-4 w-4 text-accent" />
-                    Chapter Terbaru ({latestChapter.title})
+                    <span>Chapter Terbaru ({latestChapter.title})</span>
                   </Link>
                 )}
 

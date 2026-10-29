@@ -64,25 +64,26 @@ export function Hero({ anime }: HeroProps) {
         </div>
       ))}
 
-      <div className="absolute inset-0 bg-gradient-to-r from-ink-950 via-ink-950/80 to-transparent" />
-      <div className="absolute inset-0 bg-gradient-to-t from-ink-950 via-ink-950/20 to-transparent" />
+      <div className="absolute inset-0 bg-gradient-to-r from-ink-950 via-ink-950/85 to-transparent" />
+      <div className="absolute inset-0 bg-gradient-to-t from-ink-950 via-ink-950/30 to-transparent" />
 
       <div className="container-page relative z-10 flex min-h-[420px] flex-col justify-end pb-10 pt-24 sm:min-h-[480px] lg:min-h-[540px] lg:pb-14">
         <div className="max-w-2xl animate-fade-up">
           <div className="mb-3 flex flex-wrap items-center gap-2 text-xs font-semibold">
-            <span className="rounded bg-accent px-2 py-1 text-[11px] uppercase tracking-wider text-white">
-              Unggulan
-            </span>
             {current.score !== null && (
-              <span className="inline-flex items-center gap-1 text-amber-300">
+              <span className="inline-flex items-center gap-1 rounded-md bg-amber-400/15 px-2 py-0.5 text-amber-300 border border-amber-400/25">
                 <Star className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
-                {current.score.toFixed(1)}
+                <span>{current.score.toFixed(1)}</span>
               </span>
             )}
-            <span className="text-white/55">{current.type}</span>
-            {current.year && <span className="text-white/55">{current.year}</span>}
+            <span className="rounded-md border border-white/10 bg-white/[0.06] px-2 py-0.5 text-white/80">{current.type}</span>
+            {current.year && (
+              <span className="rounded-md border border-white/10 bg-white/[0.06] px-2 py-0.5 text-white/80">{current.year}</span>
+            )}
             {current.latestEpisode !== null && (
-              <span className="text-white/55">Episode terbaru {current.latestEpisode}</span>
+              <span className="rounded-md border border-accent/30 bg-accent/15 px-2 py-0.5 text-accent font-bold">
+                Episode {current.latestEpisode}
+              </span>
             )}
           </div>
 

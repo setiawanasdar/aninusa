@@ -25,15 +25,15 @@ export default async function GenreIndexPage() {
           Belum ada genre. Jalankan sinkronisasi katalog terlebih dahulu.
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
           {genres.map((genre) => (
             <Link
               key={genre.id}
               href={`/genre/${genre.slug}`}
-              className="group flex items-center justify-between rounded-lg border border-white/[0.07] bg-ink-800 px-4 py-3.5 transition-colors hover:border-accent/40 hover:bg-ink-750 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              className="group flex items-center justify-between rounded-xl border border-white/[0.08] bg-ink-900 px-4 py-3.5 shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/40 hover:bg-ink-850 hover:shadow-card-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
-              <span className="text-sm font-medium text-white/85 group-hover:text-white">{genre.name}</span>
-              <span className="text-xs tabular-nums text-white/35">{genre.animeCount ?? 0}</span>
+              <span className="text-sm font-semibold text-white/85 group-hover:text-white transition-colors">{genre.name}</span>
+              <span className="text-xs tabular-nums text-white/55">{genre.animeCount ?? 0}</span>
             </Link>
           ))}
         </div>

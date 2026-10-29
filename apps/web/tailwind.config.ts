@@ -9,13 +9,13 @@ const config: Config = {
     extend: {
       colors: {
         ink: {
-          950: "#08080a",
-          900: "#0b0b0e",
-          850: "#101014",
-          800: "#141419",
-          750: "#191920",
-          700: "#1f1f27",
-          600: "#2a2a34",
+          950: "#070709",
+          900: "#0c0c10",
+          850: "#111116",
+          800: "#16161e",
+          750: "#1c1c26",
+          700: "#242430",
+          600: "#2f2f3e",
         },
         accent: {
           DEFAULT: "#ff3b5c",
@@ -37,8 +37,12 @@ const config: Config = {
         ],
       },
       boxShadow: {
-        card: "0 10px 30px -18px rgba(0,0,0,0.9)",
-        glow: "0 0 0 1px rgba(255,59,92,0.35), 0 12px 40px -20px rgba(255,59,92,0.55)",
+        card: "0 8px 24px -12px rgba(0,0,0,0.8), 0 2px 6px -1px rgba(0,0,0,0.6)",
+        "card-hover": "0 16px 36px -16px rgba(0,0,0,0.9), 0 4px 12px -2px rgba(0,0,0,0.7)",
+        glow: "0 0 24px -6px rgba(255, 59, 92, 0.45)",
+      },
+      transitionTimingFunction: {
+        "out-expo": "cubic-bezier(0.16, 1, 0.3, 1)",
       },
       keyframes: {
         "fade-up": {
