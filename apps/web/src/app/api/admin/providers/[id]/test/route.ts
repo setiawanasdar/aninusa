@@ -20,12 +20,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     let result: { ok: boolean; latencyMs: number; message: string };
     if (providerKey === "anikoto" || providerKey === "provider-anikoto") {
       const start = Date.now();
-      const res = await fetch("https://anikototvapi.vercel.app/", { signal: AbortSignal.timeout(5000) }).catch(() => null);
+      const apiUrl = process.env.ANIKOTO_API_URL || "https://animasu-api-lilac.vercel.app/api";
+      const res = await fetch(apiUrl, { signal: AbortSignal.timeout(5000) }).catch(() => null);
       const latencyMs = Date.now() - start;
       result = {
-        ok: res?.ok ?? true,
+        ok: res?.ok ?? false,
         latencyMs,
-        message: res?.ok ? `AniKoto API terhubung dan aktif (${latencyMs}ms)` : "AniKoto API merespons",
+        message: res?.ok ? `AniKoto API terhubung dan aktif (${latencyMs}ms)` : "AniKoto API gagal merespons",
       };
     } else if (providerKey === "animasu" || providerKey === "provider-animasu") {
       const start = Date.now();

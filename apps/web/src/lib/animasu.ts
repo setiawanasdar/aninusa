@@ -138,10 +138,14 @@ export function mapAnimasuItemToSummary(item: AnimasuListItem): AnimeSummary {
   const epCount = epMatch ? parseInt(epMatch[1], 10) : null;
   const rawPoster = item.poster?.trim() || "";
   const poster = rawPoster.startsWith("http") ? rawPoster : null;
+  const cleanSlugValue = (item.slug || "")
+    .replace(/\/ep-\d+.*$/i, "")
+    .replace(/^\/+|\/+$/g, "")
+    .trim();
 
   return {
-    id: item.slug,
-    slug: item.slug,
+    id: cleanSlugValue,
+    slug: cleanSlugValue,
     title: cleanTitle,
     englishTitle: cleanTitle,
     japaneseTitle: null,
@@ -236,11 +240,22 @@ export async function searchAnimasu(keyword: string): Promise<AnimeSummary[]> {
   const hit = await cache().get<AnimeSummary[]>(cacheKey);
   if (hit) return hit;
 
-  const res = await fetchAnimasu<{ success: boolean; results: AnimasuListItem[] }>(
-    `/search?keyword=${encodeURIComponent(trimmed)}`,
+  // Try /animasu/search first (dedicated Animasu route on merged API), fallback to /search
+  let res = await fetchAnimasu<{ success: boolean; results: any }>(
+    `/animasu/search?keyword=${encodeURIComponent(trimmed)}`,
   );
-  const list = Array.isArray(res?.results) ? res.results : [];
-  const summaries = list.map(mapAnimasuItemToSummary);
+  if (!res?.success || (!Array.isArray(res?.results) && !Array.isArray(res?.results?.data))) {
+    res = await fetchAnimasu<{ success: boolean; results: any }>(
+      `/search?keyword=${encodeURIComponent(trimmed)}`,
+    );
+  }
+
+  const rawList = Array.isArray(res?.results)
+    ? res.results
+    : Array.isArray(res?.results?.data)
+      ? res.results.data
+      : [];
+  const summaries = rawList.map(mapAnimasuItemToSummary);
 
   await cache().set(cacheKey, summaries, CACHE_TTL.catalog);
   return summaries;
@@ -252,9 +267,14 @@ export async function getAnimasuAnime(slug: string): Promise<AnimeDetail | null>
   const hit = await cache().get<AnimeDetail>(cacheKey);
   if (hit) return hit;
 
-  const res = await fetchAnimasu<{ success: boolean; results: AnimasuAnimeDetailData }>(
+  let res = await fetchAnimasu<{ success: boolean; results: AnimasuAnimeDetailData }>(
     `/anime/${encodeURIComponent(clean)}`,
   );
+  if (!res?.success || !res?.results?.title) {
+    res = await fetchAnimasu<{ success: boolean; results: AnimasuAnimeDetailData }>(
+      `/animasu/anime/${encodeURIComponent(clean)}`,
+    );
+  }
   if (!res?.success || !res?.results?.title) return null;
 
   const detail = mapAnimasuDetailToAnime(res.results);
@@ -268,9 +288,14 @@ export async function getAnimasuEpisodes(slug: string): Promise<EpisodeDto[]> {
   const hit = await cache().get<EpisodeDto[]>(cacheKey);
   if (hit) return hit;
 
-  const res = await fetchAnimasu<{ success: boolean; results: AnimasuAnimeDetailData }>(
+  let res = await fetchAnimasu<{ success: boolean; results: AnimasuAnimeDetailData }>(
     `/anime/${encodeURIComponent(clean)}`,
   );
+  if (!res?.success || !res?.results?.episodeList?.length) {
+    res = await fetchAnimasu<{ success: boolean; results: AnimasuAnimeDetailData }>(
+      `/animasu/anime/${encodeURIComponent(clean)}`,
+    );
+  }
   const rawList = res?.results?.episodeList || [];
   if (!rawList.length) return [];
 
@@ -307,9 +332,14 @@ export async function getAnimasuWatch(episodeSlug: string): Promise<AnimasuWatch
   const hit = await cache().get<AnimasuWatchResult>(cacheKey);
   if (hit) return hit;
 
-  const res = await fetchAnimasu<{ success: boolean; results: AnimasuWatchResult }>(
+  let res = await fetchAnimasu<{ success: boolean; results: AnimasuWatchResult }>(
     `/watch/${encodeURIComponent(episodeSlug)}`,
   );
+  if (!res?.success || !res?.results) {
+    res = await fetchAnimasu<{ success: boolean; results: AnimasuWatchResult }>(
+      `/animasu/watch/${encodeURIComponent(episodeSlug)}`,
+    );
+  }
   if (!res?.success || !res?.results) return null;
 
   await cache().set(cacheKey, res.results, CACHE_TTL.playback);
@@ -379,10 +409,19 @@ export async function getAnimasuPlaybackSources(params: {
       seen.add(qLower);
 
       try {
-        const sRes = await fetchAnimasu<{ success: boolean; results: AnimasuListItem[] }>(
-          `/search?keyword=${encodeURIComponent(q.trim())}`,
+        let sRes = await fetchAnimasu<{ success: boolean; results: any }>(
+          `/animasu/search?keyword=${encodeURIComponent(q.trim())}`,
         );
-        const results = sRes?.results || [];
+        if (!sRes?.success || (!Array.isArray(sRes?.results) && !Array.isArray(sRes?.results?.data))) {
+          sRes = await fetchAnimasu<{ success: boolean; results: any }>(
+            `/search?keyword=${encodeURIComponent(q.trim())}`,
+          );
+        }
+        const results: AnimasuListItem[] = Array.isArray(sRes?.results)
+          ? sRes.results
+          : Array.isArray(sRes?.results?.data)
+            ? sRes.results.data
+            : [];
         if (results.length > 0) {
           // Check for best candidate (matching season number if present)
           const seasonMatch = (animeTitle || "").match(/season\s*(\d+)/i) || (animeTitle || "").match(/(\d+)(?:nd|rd|th)\s*season/i);
@@ -393,7 +432,7 @@ export async function getAnimasuPlaybackSources(params: {
             const matchSeason = results.find((r) => seasonRegex.test(`${r.title} ${r.slug}`));
             if (matchSeason) candidate = matchSeason;
           }
-          matchedAnimeSlug = candidate.slug;
+          matchedAnimeSlug = (candidate.slug || "").replace(/\/ep-\d+.*$/i, "").replace(/^\/+|\/+$/g, "").trim();
           break;
         }
       } catch {

@@ -35,7 +35,7 @@ export default async function AdminProvidersPage() {
     name: "AniKoto Direct Streaming API",
     key: "anikoto",
     kind: "DIRECT_API",
-    baseUrl: "https://anikototvapi.vercel.app",
+    baseUrl: process.env.ANIKOTO_API_URL || "https://animasu-api-lilac.vercel.app/api",
     enabled: true,
     lastSyncAt: dbAniKoto?.lastSyncAt || new Date(),
     notes:

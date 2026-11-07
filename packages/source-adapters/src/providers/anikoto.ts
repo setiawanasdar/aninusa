@@ -16,7 +16,7 @@ import {
 } from "../types";
 import { RateGate, providerJson } from "../http";
 
-const ANIKOTO_ENDPOINT = process.env.ANIKOTO_API_URL ?? "https://anikototvapi.vercel.app/api";
+const ANIKOTO_ENDPOINT = process.env.ANIKOTO_API_URL ?? "https://animasu-api-lilac.vercel.app/api";
 
 interface AniKotoHomeItem {
   slug: string;

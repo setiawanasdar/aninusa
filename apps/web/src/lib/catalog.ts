@@ -49,7 +49,7 @@ export function mapEpisode(row: any): EpisodeDto {
   };
 }
 
-const rawEndpoint = process.env.ANIKOTO_API_URL ?? "https://anikototvapi.vercel.app/api";
+const rawEndpoint = process.env.ANIKOTO_API_URL ?? "https://animasu-api-lilac.vercel.app/api";
 const ANIKOTO_URL = rawEndpoint.endsWith("/api")
   ? rawEndpoint
   : `${rawEndpoint.replace(/\/+$/, "")}/api`;
@@ -524,10 +524,19 @@ export const getAnimeBySlug = reactCache(async (slug: string): Promise<AnimeDeta
   const hit = await cache().get<AnimeDetail>(cacheKey);
   if (hit) return hit;
 
+  // Direct fetch from AniKoto info endpoint
   const res = await fetchAniKoto<any>(`/info?id=${encodeURIComponent(targetSlug)}`);
   let info = res?.results;
 
+  // If not found in AniKoto direct info, check Animasu directly before doing fuzzy search
   if (!info || !info.title) {
+    const animasuDetail = await getAnimasuAnime(targetSlug);
+    if (animasuDetail) {
+      await cache().set(cacheKey, animasuDetail, CACHE_TTL.anime);
+      return animasuDetail;
+    }
+
+    // If direct Animasu also failed, attempt AniKoto fuzzy search fallback
     const searchRes = await fetchAniKoto<any>(
       `/search?keyword=${encodeURIComponent(targetSlug.replace(/-/g, " "))}`,
     );
@@ -542,11 +551,6 @@ export const getAnimeBySlug = reactCache(async (slug: string): Promise<AnimeDeta
   }
 
   if (!info || !info.title) {
-    const animasuDetail = await getAnimasuAnime(targetSlug);
-    if (animasuDetail) {
-      await cache().set(cacheKey, animasuDetail, CACHE_TTL.anime);
-      return animasuDetail;
-    }
     return null;
   }
 
@@ -586,6 +590,16 @@ export async function getAnimeEpisodes(animeIdOrSlug: string): Promise<EpisodeDt
   let episodes: EpisodeDto[] = [];
   try {
     const cachedAnime = await cache().get<AnimeDetail>(CACHE_KEYS.anime(targetSlug));
+
+    // If anime is from Animasu, or slug explicitly points to animasu, query Animasu episodes directly
+    if (cachedAnime?.source === "Animasu (Sub Indo)" || targetSlug.startsWith("animasu:")) {
+      const animasuEps = await getAnimasuEpisodes(targetSlug);
+      if (animasuEps.length > 0) {
+        await cache().set(cacheKey, animasuEps, CACHE_TTL.anime);
+        return animasuEps;
+      }
+    }
+
     let animeId = cachedAnime?.id || targetSlug;
     let poster = cachedAnime?.poster || null;
     let animeTitle = cachedAnime?.title || "Anime";
@@ -643,29 +657,6 @@ export async function getAnimeEpisodes(animeIdOrSlug: string): Promise<EpisodeDt
             outroStart: null,
           };
         });
-      } else {
-        const totalEp = cachedAnime?.episodeCount || infoRes?.results?.episodes;
-        const count =
-          typeof totalEp === "number"
-            ? totalEp
-            : parseInt(String(totalEp || "0"), 10) || 1;
-
-        episodes = Array.from({ length: count }, (_, i) => {
-          const epNum = i + 1;
-          return {
-            id: `${targetSlug}:${epNum}`,
-            animeId: targetSlug,
-            number: epNum,
-            title: `Episode ${epNum}`,
-            description: null,
-            duration: 24,
-            thumbnail: poster,
-            airDate: null,
-            introStart: null,
-            introEnd: null,
-            outroStart: null,
-          };
-        });
       }
     }
   } catch {
@@ -678,6 +669,33 @@ export async function getAnimeEpisodes(animeIdOrSlug: string): Promise<EpisodeDt
     if (animasuEps.length > 0) {
       episodes = animasuEps;
     }
+  }
+
+  // Fallback to generating placeholder episodes only if total episodes is known and no real episodes exist
+  if (episodes.length === 0) {
+    const cachedAnime = await cache().get<AnimeDetail>(CACHE_KEYS.anime(targetSlug));
+    const totalEp = cachedAnime?.episodeCount || 1;
+    const count =
+      typeof totalEp === "number"
+        ? totalEp
+        : parseInt(String(totalEp || "1"), 10) || 1;
+
+    episodes = Array.from({ length: count }, (_, i) => {
+      const epNum = i + 1;
+      return {
+        id: `${targetSlug}:${epNum}`,
+        animeId: targetSlug,
+        number: epNum,
+        title: `Episode ${epNum}`,
+        description: null,
+        duration: 24,
+        thumbnail: cachedAnime?.poster || null,
+        airDate: null,
+        introStart: null,
+        introEnd: null,
+        outroStart: null,
+      };
+    });
   }
 
   await cache().set(cacheKey, episodes, CACHE_TTL.anime);
@@ -772,7 +790,14 @@ export async function getEpisodePlayback(
       const serverRes = await fetchAniKoto<any>(`/servers?ids=${encodeURIComponent(serverIds)}`);
       const servers = Array.isArray(serverRes?.results) ? serverRes.results : [];
 
-      const streamTasks = servers.slice(0, 3).map(async (srv: any) => {
+      // Filter out server HD-1 dan vidstream 2 sesuai preferensi sebelum mengambil daftar teratas
+      const eligibleServers = servers.filter(
+        (srv: any) =>
+          !/(?:hd[\s-]*1|vidstream[\s-]*2)/i.test(srv.name || "") &&
+          !/(?:hd[\s-]*1|vidstream[\s-]*2)/i.test(srv.link_id || ""),
+      );
+
+      const streamTasks = eligibleServers.slice(0, 3).map(async (srv: any) => {
         try {
           const streamRes = await fetchAniKoto<any>(`/stream?id=${encodeURIComponent(srv.link_id)}`);
           return { srv, streamRes };

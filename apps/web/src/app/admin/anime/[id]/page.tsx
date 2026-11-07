@@ -38,7 +38,7 @@ export default async function AdminAnimeDetailPage({ params }: AdminAnimeDetailP
       {
         id: `src-${episode.id}`,
         provider: "anikoto",
-        url: `https://anikototvapi.vercel.app/stream?id=${episode.id}`,
+        url: `${process.env.ANIKOTO_API_URL || "https://animasu-api-lilac.vercel.app/api"}/stream?id=${episode.id}`,
         quality: 1080,
         format: "EMBED",
         codec: null,

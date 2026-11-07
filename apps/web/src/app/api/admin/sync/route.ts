@@ -39,7 +39,7 @@ export async function POST(request: Request) {
             key: "anikoto",
             name: "AniKoto Direct Streaming API",
             kind: "METADATA",
-            baseUrl: "https://anikototvapi.vercel.app",
+            baseUrl: process.env.ANIKOTO_API_URL || "https://animasu-api-lilac.vercel.app/api",
             enabled: true,
             lastSyncAt: new Date(),
           },
