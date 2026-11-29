@@ -84,6 +84,7 @@ export default async function MangaDetailPage({ params }: MangaDetailPageProps) 
               <img
                 src={comic.thumbnail}
                 alt={comic.title}
+                referrerPolicy="no-referrer"
                 className="h-full w-full object-cover"
               />
             </div>

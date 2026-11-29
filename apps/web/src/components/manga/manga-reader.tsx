@@ -419,6 +419,7 @@ export function MangaReader({
                     src={img.url}
                     alt={img.alt || `Halaman ${img.page}`}
                     loading="lazy"
+                    referrerPolicy="no-referrer"
                     onError={() => {
                       setFailedImages((prev) => ({ ...prev, [img.page]: true }));
                     }}
@@ -463,6 +464,7 @@ export function MangaReader({
                   <img
                     src={chapter.images[currentPage - 1].url}
                     alt={chapter.images[currentPage - 1].alt || `Halaman ${currentPage}`}
+                    referrerPolicy="no-referrer"
                     onError={() => {
                       setFailedImages((prev) => ({ ...prev, [currentPage]: true }));
                     }}
