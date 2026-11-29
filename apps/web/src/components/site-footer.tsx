@@ -6,10 +6,10 @@ export function SiteFooter() {
       <div className="container-page grid gap-8 py-10 sm:grid-cols-2 lg:grid-cols-4">
         <div className="space-y-3">
           <Link href="/" className="flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-[15px] font-black text-white">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent font-display text-[15px] font-black text-white">
               A
             </span>
-            <span className="text-[17px] font-extrabold tracking-tight text-white">
+            <span className="font-display text-[17px] font-extrabold tracking-tight text-white">
               Ani<span className="text-accent">Nusa</span>
             </span>
           </Link>
@@ -41,19 +41,18 @@ export function SiteFooter() {
         </div>
 
         <div>
-          <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-white/50">Lisensi &amp; sumber</h2>
+          <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-white/50">Tentang</h2>
           <p className="text-xs leading-relaxed text-white/55">
-            AniNusa hanya menampilkan sumber video yang sah, berlisensi, domain publik, atau diizinkan untuk
-            di-embed. Metadata anime dapat berasal dari AniList API resmi. Tidak ada DRM, autentikasi, atau
-            pembatasan akses yang dilewati.
+            AniNusa menyajikan katalog anime dan manga subtitle Indonesia dengan navigasi cepat,
+            penyimpanan favorit, serta riwayat tonton dan baca yang tersinkronisasi di akun Anda.
           </p>
         </div>
       </div>
 
       <div className="border-t border-white/[0.08] py-5">
         <div className="container-page flex flex-col items-start justify-between gap-2 text-[11px] text-white/45 sm:flex-row sm:items-center">
-          <p>© {new Date().getFullYear()} AniNusa. Dibuat untuk penonton Indonesia.</p>
-          <p>Katalog demo memakai film terbuka Blender Foundation (CC BY).</p>
+          <p>© {new Date().getFullYear()} AniNusa. Dibuat untuk penonton &amp; pembaca Indonesia.</p>
+          <p>Anime &amp; Manga Subtitle Indonesia.</p>
         </div>
       </div>
     </footer>

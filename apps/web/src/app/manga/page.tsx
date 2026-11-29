@@ -56,11 +56,9 @@ export default async function MangaHomePage({ searchParams }: MangaPageProps) {
     if (page === 1) {
       homeSections = await getMangaHomeSections();
       displayItems =
-        homeSections.manhua.length > 0
-          ? homeSections.manhua
-          : homeSections.latest.length > 0
-            ? homeSections.latest
-            : homeSections.popular;
+        homeSections.latest.length > 0
+          ? homeSections.latest
+          : homeSections.popular;
       hasNextPage = true;
     } else {
       const result = await getMangaLatest(page);
@@ -105,8 +103,9 @@ export default async function MangaHomePage({ searchParams }: MangaPageProps) {
     { id: "all", label: "Semua Komik", icon: BookOpen },
     { id: "popular", label: "Populer", icon: Flame },
     { id: "latest", label: "Update Terbaru", icon: History },
-    { id: "manhwa", label: "Manhwa (Korea)", icon: Sparkles },
-    { id: "manga", label: "Manga (Jepang)", icon: Compass },
+    { id: "manhwa", label: "Manhwa", icon: Sparkles },
+    { id: "manga", label: "Manga", icon: Compass },
+    { id: "manhua", label: "Manhua", icon: Layers },
   ];
 
   const featured = homeSections?.featured;

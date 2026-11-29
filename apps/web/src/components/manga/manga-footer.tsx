@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { BookOpen } from "lucide-react";
 
 export function MangaFooter() {
   return (
@@ -7,17 +6,15 @@ export function MangaFooter() {
       <div className="container-page grid gap-8 py-10 sm:grid-cols-2 lg:grid-cols-4">
         <div className="space-y-3">
           <Link href="/manga" className="flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-tr from-accent to-red-500 text-white shadow-md">
-              <BookOpen className="h-4 w-4" />
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent font-display text-[15px] font-black text-white">
+              A
             </span>
-            <div className="flex flex-col">
-              <span className="text-xs uppercase tracking-wider text-accent font-extrabold leading-none">
-                AniNusa
+            <span className="font-display text-[17px] font-extrabold tracking-tight text-white">
+              Ani<span className="text-accent">Nusa</span>{" "}
+              <span className="rounded border border-accent/30 bg-accent/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-accent">
+                Manga
               </span>
-              <span className="text-[15px] font-extrabold leading-tight text-white">
-                Manga & Komik
-              </span>
-            </div>
+            </span>
           </Link>
           <p className="max-w-xs text-xs leading-relaxed text-white/55">
             Baca ribuan manga, manhwa, dan manhua dengan terjemahan Bahasa Indonesia.
@@ -41,7 +38,8 @@ export function MangaFooter() {
           <ul className="space-y-2 text-sm text-white/65">
             <li><Link href="/manga?tab=manga" className="hover:text-white transition-colors">Manga (Jepang)</Link></li>
             <li><Link href="/manga?tab=manhwa" className="hover:text-white transition-colors">Manhwa (Korea)</Link></li>
-            <li><Link href="/" className="hover:text-white transition-colors">↗ Tonton Anime</Link></li>
+            <li><Link href="/manga?tab=manhua" className="hover:text-white transition-colors">Manhua (China)</Link></li>
+            <li><Link href="/" className="hover:text-white transition-colors">Tonton Anime</Link></li>
           </ul>
         </div>
 

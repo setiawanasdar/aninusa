@@ -17,14 +17,14 @@ async function fetchKomiku<T>(
   try {
     const res = await fetch(url, {
       next: { revalidate: options?.revalidate ?? 600 },
-      signal: AbortSignal.timeout(options?.timeoutMs ?? 4500),
+      signal: AbortSignal.timeout(options?.timeoutMs ?? 3000),
       headers: {
         Accept: "application/json",
         "User-Agent": "AniNusa/1.0 (MangaReader)",
       },
     });
-    if (!res.ok) {
-      console.warn(`Komiku API error: HTTP ${res.status} for ${path}`);
+    if (!res || !res.ok) {
+      console.warn(`Komiku API error: HTTP ${res?.status ?? "unknown"} for ${path}`);
       return null;
     }
     return (await res.json()) as T;
@@ -32,6 +32,182 @@ async function fetchKomiku<T>(
     console.error(`Komiku API request failed for ${path}:`, error);
     return null;
   }
+}
+
+async function fetchKomikuHtml(url: string, timeoutMs = 6000): Promise<string | null> {
+  try {
+    const res = await fetch(url, {
+      headers: {
+        "User-Agent":
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+        Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7",
+      },
+      signal: AbortSignal.timeout(timeoutMs),
+      next: { revalidate: 600 },
+    });
+    if (!res || !res.ok || typeof res.text !== "function") return null;
+    return await res.text();
+  } catch (error) {
+    console.warn(`Komiku direct HTML fetch failed for ${url}:`, error);
+    return null;
+  }
+}
+
+function decodeHtmlEntities(text: string): string {
+  return text
+    .replace(/&amp;/g, "&")
+    .replace(/&#038;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#039;|&#x27;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&nbsp;/g, " ")
+    .trim();
+}
+
+function stripTags(html: string): string {
+  return decodeHtmlEntities(html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " "));
+}
+
+function parseKomikuDetailHtml(html: string, fallbackSlug: string): MangaDetail | null {
+  const tableHtml = html.match(/<table class="inftable">([\s\S]*?)<\/table>/i)?.[1] || "";
+  const metaMap: Record<string, string> = {};
+  for (const m of tableHtml.matchAll(/<tr[^>]*>\s*<td[^>]*>([\s\S]*?)<\/td>\s*<td[^>]*>([\s\S]*?)<\/td>\s*<\/tr>/gi)) {
+    const key = stripTags(m[1] || "").replace(/:$/, "").toLowerCase();
+    const val = stripTags(m[2] || "");
+    if (key && val) metaMap[key] = val;
+  }
+
+  const h1Raw = html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i)?.[1] || "";
+  const titleFromH1 = stripTags(h1Raw).replace(/^Komik\s+/i, "").trim();
+  const title = metaMap["judul komik"] || metaMap["judul"] || titleFromH1;
+  if (!title) return null;
+
+  const imgMatch =
+    html.match(/<div class="ims">[\s\S]*?<img[^>]+src="([^"]+)"/i) ||
+    html.match(/<meta property="og:image" content="([^"]+)"/i);
+  const thumbnail = imgMatch?.[1] ? decodeHtmlEntities(imgMatch[1]) : "";
+
+  const genreBlock = html.match(/<ul class="genre">([\s\S]*?)<\/ul>/i)?.[1] || "";
+  const genres = Array.from(
+    new Set(
+      Array.from(genreBlock.matchAll(/<a[^>]*>([\s\S]*?)<\/a>/gi))
+        .map((m) => stripTags(m[1] || ""))
+        .filter(Boolean),
+    ),
+  );
+
+  const sinopsisBlock =
+    html.match(/<p class="desc">([\s\S]*?)<\/p>/i)?.[1] ||
+    html.match(/<section[^>]+id="Sinopsis"[^>]*>([\s\S]*?)<\/section>/i)?.[1] ||
+    "";
+  const synopsis = stripTags(sinopsisBlock).replace(/^Sinopsis\s*/i, "").trim() || undefined;
+
+  const chapters: MangaDetail["chapters"] = [];
+  const rowRegex = /<td class="judulseries">([\s\S]*?)<\/td>[\s\S]*?<td class="tanggalseries">([\s\S]*?)<\/td>/gi;
+  let rowMatch: RegExpExecArray | null;
+  while ((rowMatch = rowRegex.exec(html)) !== null) {
+    const cellHtml = rowMatch[1] || "";
+    const dateText = stripTags(rowMatch[2] || "");
+    const hrefMatch = cellHtml.match(/href="([^"]+)"/i);
+    if (!hrefMatch?.[1]) continue;
+    const rawHref = hrefMatch[1].replace(/^https?:\/\/[^/]+/i, "");
+    const chSlug = cleanComicSlug(rawHref);
+    const chTitle = stripTags(cellHtml) || `Chapter ${chapters.length + 1}`;
+    if (chSlug) {
+      chapters.push({
+        title: chTitle,
+        chapterSlug: chSlug,
+        url: `https://komiku.org/${chSlug}/`,
+        releaseDate: dateText || undefined,
+      });
+    }
+  }
+
+  return {
+    title,
+    altTitle: metaMap["judul alternatif"] || metaMap["judul indonesia"] || undefined,
+    slug: fallbackSlug,
+    thumbnail,
+    synopsis,
+    metadata: {
+      type: metaMap["jenis komik"] || metaMap["tipe"] || undefined,
+      theme: metaMap["konsep cerita"] || metaMap["tema"] || undefined,
+      author: metaMap["pengarang"] || metaMap["komikus"] || undefined,
+      status: metaMap["status"] || undefined,
+      readingDirection: metaMap["cara baca"] || undefined,
+    },
+    genres,
+    totalChapters: chapters.length,
+    chapters,
+    url: `https://komiku.org/manga/${fallbackSlug}/`,
+  };
+}
+
+function parseKomikuChapterHtml(
+  html: string,
+  cleanChapter: string,
+  optionalComicSlug?: string,
+): ChapterDetail | null {
+  const bacaSection =
+    html.match(/<section[^>]+id="Baca_Komik"[^>]*>([\s\S]*?)<\/section>/i)?.[1] ||
+    html.match(/<div[^>]+id="Baca_Komik"[^>]*>([\s\S]*?)<\/div>/i)?.[1] ||
+    "";
+
+  const rawImgs = Array.from(bacaSection.matchAll(/<img[^>]+src="([^"]+)"[^>]*>/gi))
+    .map((m) => decodeHtmlEntities(m[1] || ""))
+    .filter(
+      (src) =>
+        src.startsWith("http") &&
+        !/\/asset\/img\/|opening\.webp|iklan|banner/i.test(src),
+    );
+
+  if (rawImgs.length === 0) return null;
+
+  const title = stripTags(html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i)?.[1] || "") || `Chapter ${cleanChapter}`;
+
+  const navBlock = html.match(/<div class="nxpr"[^>]*>([\s\S]*?)<\/div>/i)?.[1] || "";
+  const mangaLinkMatch = navBlock.match(/href="(?:https?:\/\/[^/]+)?\/manga\/([^/"]+)\/?"/i);
+  const comicSlug = cleanComicSlug(mangaLinkMatch?.[1] || optionalComicSlug || "");
+  const comicTitleMatch = navBlock.match(/href="[^"]*\/manga\/[^"]+"[^>]*title="([^"]+)"/i);
+  const comicTitle = comicTitleMatch?.[1]
+    ? decodeHtmlEntities(comicTitleMatch[1])
+    : title.replace(/\s*Chapter\s+[\d.]+.*$/i, "").trim() || "Komik";
+
+  const prevMatch = navBlock.match(/<a[^>]+href="([^"]+)"[^>]*class="[^"]*\bll\b[^"]*"/i)
+    || navBlock.match(/<a[^>]+class="[^"]*\bll\b[^"]*"[^>]+href="([^"]+)"/i);
+  const nextMatch = navBlock.match(/<a[^>]+href="([^"]+)"[^>]*class="[^"]*\brl\b[^"]*"/i)
+    || navBlock.match(/<a[^>]+class="[^"]*\brl\b[^"]*"[^>]+href="([^"]+)"/i);
+
+  const prevChapter = prevMatch?.[1]
+    ? cleanComicSlug(prevMatch[1].replace(/^https?:\/\/[^/]+/i, ""))
+    : null;
+  const nextChapter = nextMatch?.[1]
+    ? cleanComicSlug(nextMatch[1].replace(/^https?:\/\/[^/]+/i, ""))
+    : null;
+
+  const images = rawImgs.map((url, idx) => ({
+    page: idx + 1,
+    url,
+    alt: `Halaman ${idx + 1}`,
+  }));
+
+  return {
+    title,
+    chapterSlug: cleanChapter,
+    comic: {
+      title: comicTitle,
+      slug: comicSlug,
+      url: comicSlug ? `https://komiku.org/manga/${comicSlug}/` : undefined,
+    },
+    navigation: {
+      prevChapter,
+      nextChapter,
+    },
+    totalImages: images.length,
+    images,
+  };
 }
 
 /**
@@ -110,27 +286,7 @@ export async function getMangaLatest(page = 1): Promise<{
 
   let items: MangaSummary[] = [];
 
-  // Try direct paginated scrape from Komiku API
-  try {
-    const res = await fetch(`https://api.komiku.org/manga/page/${safePage}/`, {
-      headers: {
-        "User-Agent":
-          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-        Accept: "text/html",
-      },
-      signal: AbortSignal.timeout(4500),
-      next: { revalidate: 600 },
-    });
-    if (res.ok) {
-      const html = await res.text();
-      items = parseKomikuHtml(html);
-    }
-  } catch (err) {
-    console.warn(`Failed direct Komiku latest page ${safePage}:`, err);
-  }
-
-  // Fallback to fetchKomiku scraper if page 1
-  if (items.length === 0 && safePage === 1) {
+  if (safePage === 1) {
     const res = await fetchKomiku<{
       success: boolean;
       count: number;
@@ -156,6 +312,14 @@ export async function getMangaLatest(page = 1): Promise<{
     }));
   }
 
+  // Direct paginated Komiku HTML fallback (also handles page > 1 and proxy outages)
+  if (items.length === 0) {
+    const html = await fetchKomikuHtml(`https://api.komiku.org/manga/page/${safePage}/`);
+    if (html) {
+      items = parseKomikuHtml(html);
+    }
+  }
+
   const result = {
     items,
     page: safePage,
@@ -163,7 +327,9 @@ export async function getMangaLatest(page = 1): Promise<{
     hasNextPage: items.length >= 10,
   };
 
-  await cache().set(cacheKey, result, CACHE_TTL.mangaList);
+  if (items.length > 0) {
+    await cache().set(cacheKey, result, CACHE_TTL.mangaList);
+  }
   return result;
 }
 
@@ -182,11 +348,11 @@ export async function getMangaPopular(): Promise<MangaSummary[]> {
   }>("/api/popular");
 
   const rawList = Array.isArray(res?.results) ? res.results : [];
-  const items: MangaSummary[] = rawList.map((item: any, idx: number) => ({
+  let items: MangaSummary[] = rawList.map((item: any, idx: number) => ({
     rank: typeof item.rank === "number" ? item.rank : idx + 1,
     title: item.title || "Komik",
     slug: cleanComicSlug(item.slug || ""),
-    type: "Manga",
+    type: item.type || "Manga",
     genre: item.genre || undefined,
     views: item.views || undefined,
     thumbnail: item.thumbnail || "",
@@ -200,7 +366,16 @@ export async function getMangaPopular(): Promise<MangaSummary[]> {
     url: item.url,
   }));
 
-  await cache().set(cacheKey, items, CACHE_TTL.mangaList);
+  if (items.length === 0) {
+    const html = await fetchKomikuHtml("https://api.komiku.org/other/hot/page/1/");
+    if (html) {
+      items = parseKomikuHtml(html).map((item, idx) => ({ ...item, rank: idx + 1 }));
+    }
+  }
+
+  if (items.length > 0) {
+    await cache().set(cacheKey, items, CACHE_TTL.mangaList);
+  }
   return items;
 }
 
@@ -238,7 +413,7 @@ export async function searchManga(
   }>(`/api/search?keyword=${encodeURIComponent(clean)}&page=${safePage}`);
 
   const rawList = Array.isArray(res?.results) ? res.results : [];
-  const items: MangaSummary[] = rawList.map((item: any) => ({
+  let items: MangaSummary[] = rawList.map((item: any) => ({
     title: item.title || clean,
     altTitle: item.altTitle || undefined,
     slug: cleanComicSlug(item.slug || ""),
@@ -262,6 +437,17 @@ export async function searchManga(
     url: item.url,
   }));
 
+  if (items.length === 0) {
+    const searchUrl =
+      safePage > 1
+        ? `https://api.komiku.org/page/${safePage}/?post_type=manga&s=${encodeURIComponent(clean)}`
+        : `https://api.komiku.org/?post_type=manga&s=${encodeURIComponent(clean)}`;
+    const html = await fetchKomikuHtml(searchUrl);
+    if (html) {
+      items = parseKomikuHtml(html);
+    }
+  }
+
   const result = {
     items,
     keyword: clean,
@@ -269,7 +455,9 @@ export async function searchManga(
     total: items.length,
   };
 
-  await cache().set(cacheKey, result, 180);
+  if (items.length > 0) {
+    await cache().set(cacheKey, result, 180);
+  }
   return result;
 }
 
@@ -290,37 +478,46 @@ export const getMangaDetail = reactCache(async (slug: string): Promise<MangaDeta
   }>(`/api/comic/${encodeURIComponent(cleanSlug)}`);
 
   const raw = res?.results;
-  if (!raw || !raw.title) return null;
+  let detail: MangaDetail | null = null;
 
-  const rawChapters = Array.isArray(raw.chapters) ? raw.chapters : [];
-  const chapters = rawChapters.map((ch: any) => ({
-    title: (ch.title || "Chapter").trim(),
-    chapterSlug: cleanComicSlug(ch.chapterSlug || ch.slug || ""),
-    url: ch.url,
-    releaseDate: ch.releaseDate || undefined,
-  }));
+  if (raw && raw.title) {
+    const rawChapters = Array.isArray(raw.chapters) ? raw.chapters : [];
+    const chapters = rawChapters.map((ch: any) => ({
+      title: (ch.title || "Chapter").trim(),
+      chapterSlug: cleanComicSlug(ch.chapterSlug || ch.slug || ""),
+      url: ch.url,
+      releaseDate: ch.releaseDate || undefined,
+    }));
 
-  const detail: MangaDetail = {
-    title: raw.title,
-    altTitle: raw.altTitle || undefined,
-    slug: cleanComicSlug(raw.slug || cleanSlug),
-    thumbnail: raw.thumbnail || "",
-    synopsis: raw.synopsis || undefined,
-    metadata: raw.metadata
-      ? {
-          type: raw.metadata.type || undefined,
-          theme: raw.metadata.theme || undefined,
-          author: raw.metadata.author || undefined,
-          status: raw.metadata.status || undefined,
-          rating: raw.metadata.rating || undefined,
-          readingDirection: raw.metadata.readingDirection || undefined,
-        }
-      : undefined,
-    genres: Array.isArray(raw.genres) ? raw.genres.filter(Boolean) : [],
-    totalChapters: typeof raw.totalChapters === "number" ? raw.totalChapters : chapters.length,
-    chapters,
-    url: raw.url,
-  };
+    detail = {
+      title: raw.title,
+      altTitle: raw.altTitle || undefined,
+      slug: cleanComicSlug(raw.slug || cleanSlug),
+      thumbnail: raw.thumbnail || "",
+      synopsis: raw.synopsis || undefined,
+      metadata: raw.metadata
+        ? {
+            type: raw.metadata.type || undefined,
+            theme: raw.metadata.theme || undefined,
+            author: raw.metadata.author || undefined,
+            status: raw.metadata.status || undefined,
+            rating: raw.metadata.rating || undefined,
+            readingDirection: raw.metadata.readingDirection || undefined,
+          }
+        : undefined,
+      genres: Array.isArray(raw.genres) ? raw.genres.filter(Boolean) : [],
+      totalChapters: typeof raw.totalChapters === "number" ? raw.totalChapters : chapters.length,
+      chapters,
+      url: raw.url,
+    };
+  } else {
+    const html = await fetchKomikuHtml(`https://komiku.org/manga/${encodeURIComponent(cleanSlug)}/`);
+    if (html) {
+      detail = parseKomikuDetailHtml(html, cleanSlug);
+    }
+  }
+
+  if (!detail) return null;
 
   await cache().set(cacheKey, detail, CACHE_TTL.mangaDetail);
   return detail;
@@ -345,11 +542,43 @@ export const getChapterDetail = reactCache(
     }>(`/api/chapter/${encodeURIComponent(cleanChapter)}`);
 
     const raw = res?.results;
-    if (!raw || !raw.images || !Array.isArray(raw.images)) return null;
+    let parsedChapter: ChapterDetail | null = null;
 
-    const comicSlug = cleanComicSlug(raw.comic?.slug || optionalComicSlug || "");
-    let prevChapter = raw.navigation?.prevChapter ? cleanComicSlug(raw.navigation.prevChapter) : null;
-    let nextChapter = raw.navigation?.nextChapter ? cleanComicSlug(raw.navigation.nextChapter) : null;
+    if (raw && Array.isArray(raw.images) && raw.images.length > 0) {
+      const comicSlug = cleanComicSlug(raw.comic?.slug || optionalComicSlug || "");
+      const images = raw.images.map((img: any, i: number) => ({
+        page: typeof img.page === "number" ? img.page : i + 1,
+        url: img.url || "",
+        alt: img.alt || `Halaman ${i + 1}`,
+      }));
+
+      parsedChapter = {
+        title: raw.title || `Chapter ${cleanChapter}`,
+        chapterSlug: cleanChapter,
+        comic: {
+          title: raw.comic?.title || "Komik",
+          slug: comicSlug,
+          url: raw.comic?.url,
+        },
+        navigation: {
+          prevChapter: raw.navigation?.prevChapter ? cleanComicSlug(raw.navigation.prevChapter) : null,
+          nextChapter: raw.navigation?.nextChapter ? cleanComicSlug(raw.navigation.nextChapter) : null,
+        },
+        totalImages: typeof raw.totalImages === "number" ? raw.totalImages : images.length,
+        images,
+      };
+    } else {
+      const html = await fetchKomikuHtml(`https://komiku.org/${encodeURIComponent(cleanChapter)}/`);
+      if (html) {
+        parsedChapter = parseKomikuChapterHtml(html, cleanChapter, optionalComicSlug);
+      }
+    }
+
+    if (!parsedChapter) return null;
+
+    const comicSlug = parsedChapter.comic.slug || cleanComicSlug(optionalComicSlug || "");
+    let prevChapter = parsedChapter.navigation.prevChapter;
+    let nextChapter = parsedChapter.navigation.nextChapter;
 
     // If navigation is null from upstream, resolve accurately from comic detail's chapter list
     if ((!prevChapter || !nextChapter) && comicSlug) {
@@ -371,26 +600,16 @@ export const getChapterDetail = reactCache(
       }
     }
 
-    const images = raw.images.map((img: any, i: number) => ({
-      page: typeof img.page === "number" ? img.page : i + 1,
-      url: img.url || "",
-      alt: img.alt || `Halaman ${i + 1}`,
-    }));
-
     const result: ChapterDetail = {
-      title: raw.title || `Chapter ${cleanChapter}`,
-      chapterSlug: cleanChapter,
+      ...parsedChapter,
       comic: {
-        title: raw.comic?.title || "Komik",
+        ...parsedChapter.comic,
         slug: comicSlug,
-        url: raw.comic?.url,
       },
       navigation: {
         prevChapter,
         nextChapter,
       },
-      totalImages: typeof raw.totalImages === "number" ? raw.totalImages : images.length,
-      images,
     };
 
     await cache().set(cacheKey, result, CACHE_TTL.mangaChapter);
@@ -427,14 +646,14 @@ export async function getMangaHomeSections(): Promise<MangaHomeData> {
 
   const latest = latestData.items;
 
-  // Create deduplicated pool from both popular and latest
+  // Create deduplicated pool prioritizing latest updates before popular so category rails stay fresh
   const itemMap = new Map<string, MangaSummary>();
-  for (const item of popular) {
+  for (const item of latest) {
     if (item.slug && !itemMap.has(item.slug)) {
       itemMap.set(item.slug, item);
     }
   }
-  for (const item of latest) {
+  for (const item of popular) {
     if (item.slug && !itemMap.has(item.slug)) {
       itemMap.set(item.slug, item);
     }

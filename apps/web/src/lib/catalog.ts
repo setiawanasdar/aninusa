@@ -102,8 +102,17 @@ interface StoredEpisodeMeta {
   epId?: string;
 }
 
-// In-memory registry to correlate episode IDs with AniKoto server IDs across calls
+// Bounded in-memory registry to correlate episode IDs with AniKoto server IDs across calls
+const MAX_EPISODE_META = 2000;
 const episodeMetaStore = new Map<string, StoredEpisodeMeta>();
+
+function setEpisodeMeta(key: string, value: StoredEpisodeMeta): void {
+  if (episodeMetaStore.size >= MAX_EPISODE_META && !episodeMetaStore.has(key)) {
+    const oldestKey = episodeMetaStore.keys().next().value;
+    if (oldestKey !== undefined) episodeMetaStore.delete(oldestKey);
+  }
+  episodeMetaStore.set(key, value);
+}
 
 export function cleanSlug(raw: string): string {
   return raw.replace(/\/ep-\d+.*$/i, "").replace(/^\/+|\/+$/g, "").trim();
@@ -425,34 +434,34 @@ export async function listAnime(query: CatalogQuery): Promise<Paginated<AnimeSum
       const hitSeason = await cache().get<Paginated<AnimeSummary>>(seasonCacheKey);
       if (hitSeason) return hitSeason;
 
-      const [resPage1, resPage2] = await Promise.all([
-        fetchAniKoto<any>(`/filter?year=${targetYear}&page=${page}`),
-        fetchAniKoto<any>(`/filter?year=${targetYear}&page=${page + 1}`),
-      ]);
+      const resPage = await fetchAniKoto<any>(`/filter?year=${targetYear}&page=${page}`);
+      const pool = extractList(resPage).map(mapAniKotoItemToSummary);
 
-      const pool = [
-        ...extractList(resPage1).map(mapAniKotoItemToSummary),
-        ...extractList(resPage2).map(mapAniKotoItemToSummary),
-      ];
-
-      const resolved = await Promise.all(
-        pool.map(async (item) => {
-          if (item.season) return item;
-          try {
-            const info = await getAnimeBySlug(item.slug);
-            if (info?.season) return { ...item, season: info.season };
-          } catch {
-            /* ignore */
-          }
-          return item;
-        }),
-      );
+      // Enrich at most 12 items in small batches of 4 to avoid hammering upstream with N+1 storms
+      const toCheck = pool.slice(0, 12);
+      const resolved: AnimeSummary[] = [];
+      for (let i = 0; i < toCheck.length; i += 4) {
+        const batch = await Promise.all(
+          toCheck.slice(i, i + 4).map(async (item) => {
+            if (item.season) return item;
+            try {
+              const info = await getAnimeBySlug(item.slug);
+              if (info?.season) return { ...item, season: info.season };
+            } catch {
+              /* ignore */
+            }
+            return item;
+          }),
+        );
+        resolved.push(...batch);
+      }
 
       const matching = resolved.filter((item) => item.season === targetSeason);
-      const unique = Array.from(new Map(matching.map((m) => [m.slug, m])).values());
+      const finalPool = matching.length > 0 ? matching : pool;
+      const unique = Array.from(new Map(finalPool.map((m) => [m.slug, m])).values());
 
       items = unique.slice(0, perPage);
-      total = Math.max(items.length, unique.length);
+      total = matching.length > 0 ? unique.length : extractTotal(resPage, unique.length, perPage);
 
       const result = buildPagination(items, page, perPage, total);
       await cache().set(seasonCacheKey, result, CACHE_TTL.catalog);
@@ -486,16 +495,16 @@ export async function listAnime(query: CatalogQuery): Promise<Paginated<AnimeSum
         items = extractList(res).map(mapAniKotoItemToSummary);
         total = extractTotal(res, items.length, perPage);
       }
-    } else if (query.sort === "newest" || query.sort === "updated") {
-      const res = await fetchAniKoto<any>(
-        `/latest-updated?page=${page}`,
-      );
+    } else if (query.sort === "newest") {
+      const res = await fetchAniKoto<any>(`/new-release?page=${page}`);
+      items = extractList(res).map(mapAniKotoItemToSummary);
+      total = extractTotal(res, items.length, perPage);
+    } else if (query.sort === "updated") {
+      const res = await fetchAniKoto<any>(`/latest-updated?page=${page}`);
       items = extractList(res).map(mapAniKotoItemToSummary);
       total = extractTotal(res, items.length, perPage);
     } else {
-      const res = await fetchAniKoto<any>(
-        `/most-popular?page=${page}`,
-      );
+      const res = await fetchAniKoto<any>(`/most-popular?page=${page}`);
       const list = extractList(res);
       if (list.length > 0) {
         items = list.map(mapAniKotoItemToSummary);
@@ -509,6 +518,12 @@ export async function listAnime(query: CatalogQuery): Promise<Paginated<AnimeSum
         items = combined.map(mapAniKotoItemToSummary);
         total = items.length;
       }
+    }
+
+    if (query.sort === "rating") {
+      items = [...items].sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
+    } else if (query.sort === "alphabetical") {
+      items = [...items].sort((a, b) => a.title.localeCompare(b.title, "id"));
     }
 
     const sliced = items.length > perPage ? items.slice(0, perPage) : items;
@@ -640,8 +655,8 @@ export async function getAnimeEpisodes(animeIdOrSlug: string): Promise<EpisodeDt
             serverIds: ep.server_ids,
             epId,
           };
-          episodeMetaStore.set(epId, meta);
-          episodeMetaStore.set(`${targetSlug}:${epNum}`, meta);
+          setEpisodeMeta(epId, meta);
+          setEpisodeMeta(`${targetSlug}:${epNum}`, meta);
 
           return {
             id: `${targetSlug}:${epNum}`,
@@ -1050,16 +1065,12 @@ export async function listGenres(): Promise<GenreDto[]> {
     { name: "Parody", slug: "parody" },
     { name: "Game", slug: "game" },
     { name: "Harem", slug: "harem" },
-    { name: "Ecchi", slug: "ecchi" },
-    { name: "Erotica", slug: "erotica" },
-    { name: "Hentai", slug: "hentai" },
   ];
 
   return GENRE_LIST.map((g) => ({
     id: g.slug,
     name: g.name,
     slug: g.slug,
-    animeCount: 30,
   }));
 }
 
@@ -1092,39 +1103,105 @@ export async function getAnimeAvailability(animeId: string): Promise<AnimeAvaila
 }
 
 export async function getRelatedAnime(anime: AnimeDetail, limit = 8): Promise<AnimeSummary[]> {
-  const cacheKey = `catalog:related:${anime.slug}:${limit}`;
+  const cacheKey = `catalog:related:v2:${anime.slug}:${limit}`;
   const hit = await cache().get<AnimeSummary[]>(cacheKey);
   if (hit) return hit;
 
-  const queryGenre = anime.genres?.[0] || anime.title.split(" ")[0] || "anime";
-  const searchRes = await fetchAniKoto<any>(`/search?keyword=${encodeURIComponent(queryGenre)}`, {
-    timeoutMs: 2500,
-  });
-  const rawList = Array.isArray(searchRes?.results?.data)
-    ? searchRes.results.data
-    : Array.isArray(searchRes?.results)
-      ? searchRes.results
-      : [];
+  const primaryGenre = anime.genres?.[0];
+  let rawList: any[] = [];
+
+  if (primaryGenre) {
+    const genreSlug = primaryGenre
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+    const genreRes = await fetchAniKoto<any>(`/genre/${encodeURIComponent(genreSlug)}?page=1`, {
+      timeoutMs: 3000,
+    });
+    rawList = extractList(genreRes);
+  }
+
+  if (rawList.length === 0) {
+    const keyword = anime.title.split(/\s+/).slice(0, 2).join(" ") || "anime";
+    const searchRes = await fetchAniKoto<any>(`/search?keyword=${encodeURIComponent(keyword)}`, {
+      timeoutMs: 2500,
+    });
+    rawList = extractList(searchRes);
+  }
 
   const items = rawList
     .map(mapAniKotoItemToSummary)
     .filter((item: AnimeSummary) => item.slug !== anime.slug)
     .slice(0, limit);
 
-  await cache().set(cacheKey, items, CACHE_TTL.catalog);
+  if (items.length > 0) {
+    await cache().set(cacheKey, items, CACHE_TTL.catalog);
+  }
   return items;
 }
 
 export async function getRecommendationsForUser(
-  _userId: string,
+  userId: string,
   limit = 14,
 ): Promise<AnimeSummary[]> {
-  const homeRes = await fetchAniKoto<any>("");
-  const list = [
-    ...(Array.isArray(homeRes?.results?.trending) ? homeRes.results.trending : []),
-    ...(Array.isArray(homeRes?.results?.topAiring) ? homeRes.results.topAiring : []),
-  ];
-  return list.slice(0, limit).map(mapAniKotoItemToSummary);
+  if (!userId) return [];
+
+  try {
+    const [recentHistory, recentFavorites] = await Promise.all([
+      prisma.watchHistory.findMany({
+        where: { userId },
+        orderBy: { updatedAt: "desc" },
+        take: 10,
+        select: { anime: { select: { slug: true, genres: { select: { slug: true } } } } },
+      }),
+      prisma.favorite.findMany({
+        where: { userId },
+        orderBy: { createdAt: "desc" },
+        take: 10,
+        select: { anime: { select: { slug: true, genres: { select: { slug: true } } } } },
+      }),
+    ]);
+
+    const seenSlugs = new Set<string>();
+    const genreCounts = new Map<string, number>();
+
+    for (const row of [...recentHistory, ...recentFavorites]) {
+      if (row.anime.slug) seenSlugs.add(row.anime.slug);
+      for (const g of row.anime.genres) {
+        genreCounts.set(g.slug, (genreCounts.get(g.slug) ?? 0) + 1);
+      }
+    }
+
+    if (seenSlugs.size === 0) return [];
+
+    // Pick top genre from DB, or look up the most recent watched/favorited anime's genre via API
+    let topGenreSlug = Array.from(genreCounts.entries()).sort((a, b) => b[1] - a[1])[0]?.[0];
+    if (!topGenreSlug) {
+      const latestSlug = Array.from(seenSlugs)[0];
+      if (latestSlug) {
+        const detail = await getAnimeBySlug(latestSlug).catch(() => null);
+        const firstGenre = detail?.genres?.[0];
+        if (firstGenre) {
+          topGenreSlug = firstGenre
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, "-")
+            .replace(/^-|-$/g, "");
+        }
+      }
+    }
+
+    if (!topGenreSlug) return [];
+
+    const genreRes = await fetchAniKoto<any>(`/genre/${encodeURIComponent(topGenreSlug)}?page=1`, {
+      timeoutMs: 3000,
+    });
+    return extractList(genreRes)
+      .map(mapAniKotoItemToSummary)
+      .filter((item) => !seenSlugs.has(item.slug))
+      .slice(0, limit);
+  } catch {
+    return [];
+  }
 }
 
 export async function getWatchHistoryForUser(

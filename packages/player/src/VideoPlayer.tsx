@@ -822,27 +822,20 @@ export function VideoPlayer({
               mozallowfullscreen="true"
               referrerPolicy="no-referrer"
             />
-            <div className={`absolute right-3 top-3 z-20 flex items-center gap-2 transition-opacity duration-300 ${controlsVisible ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"}`}>
-              <button
-                type="button"
-                onClick={toggleFullscreen}
-                className="flex items-center gap-1.5 rounded-lg border border-white/20 bg-black/80 px-2.5 py-1.5 text-xs font-semibold text-white shadow-xl backdrop-blur-md transition-all hover:bg-black hover:border-white/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff3b5c]"
-                aria-label={fullscreen ? "Keluar layar penuh" : "Layar penuh"}
-                title={fullscreen ? "Keluar layar penuh" : "Layar penuh"}
-              >
-                {fullscreen ? (
-                  <>
-                    <Minimize className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
-                    <span className="hidden sm:inline">Keluar</span>
-                  </>
-                ) : (
-                  <>
-                    <Maximize className="h-3.5 w-3.5 text-[#ff3b5c]" aria-hidden="true" />
-                    <span className="hidden sm:inline">Layar Penuh</span>
-                  </>
-                )}
-              </button>
-            </div>
+            {fullscreen && (
+              <div className={`absolute right-3 top-3 z-20 flex items-center gap-2 transition-opacity duration-300 ${controlsVisible ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"}`}>
+                <button
+                  type="button"
+                  onClick={toggleFullscreen}
+                  className="flex items-center gap-1.5 rounded-lg border border-white/20 bg-black/80 px-2.5 py-1.5 text-xs font-semibold text-white shadow-xl backdrop-blur-md transition-all hover:bg-black hover:border-white/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff3b5c]"
+                  aria-label="Keluar layar penuh"
+                  title="Keluar layar penuh"
+                >
+                  <Minimize className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
+                  <span className="hidden sm:inline">Keluar</span>
+                </button>
+              </div>
+            )}
           </>
         ) : (
           <video

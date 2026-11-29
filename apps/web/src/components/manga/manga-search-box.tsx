@@ -48,8 +48,12 @@ export function MangaSearchBox({
           { signal: controller.signal }
         );
         if (!response.ok) throw new Error("Search failed");
-        const payload = (await response.json()) as { items?: MangaSummary[] };
-        setResults((payload.items ?? []).slice(0, 6));
+        const payload = (await response.json()) as {
+          data?: { items?: MangaSummary[] };
+          items?: MangaSummary[];
+        };
+        const items = payload.data?.items ?? payload.items ?? [];
+        setResults(items.slice(0, 6));
         setOpen(true);
         setActiveIndex(-1);
       } catch {

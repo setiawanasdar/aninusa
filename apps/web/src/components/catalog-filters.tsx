@@ -7,7 +7,7 @@ import { ANIME_STATUSES, ANIME_TYPES, SEASONS, SORT_OPTIONS } from "@aninusa/typ
 
 interface CatalogFiltersProps {
   genres: Array<{ name: string; slug: string }>;
-  studios: Array<{ name: string; slug: string }>;
+  studios?: Array<{ name: string; slug: string }>;
   years: number[];
   basePath?: string;
 }
@@ -42,7 +42,7 @@ const SORT_LABELS: Record<string, string> = {
   alphabetical: "A-Z",
 };
 
-export function CatalogFilters({ genres, studios, years, basePath = "/browse" }: CatalogFiltersProps) {
+export function CatalogFilters({ genres, years, basePath = "/browse" }: CatalogFiltersProps) {
   const router = useRouter();
   const params = useSearchParams();
   const [pending, startTransition] = useTransition();
@@ -64,7 +64,7 @@ export function CatalogFilters({ genres, studios, years, basePath = "/browse" }:
     startTransition(() => router.push(basePath));
   };
 
-  const hasFilters = ["type", "status", "year", "season", "genre", "studio", "sort"].some((key) =>
+  const hasFilters = ["type", "status", "year", "season", "genre", "sort"].some((key) =>
     params.get(key),
   );
 
@@ -87,7 +87,7 @@ export function CatalogFilters({ genres, studios, years, basePath = "/browse" }:
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         <label className="block">
           <span className="label">Tipe</span>
           <select className="input" value={current("type")} onChange={(event) => update("type", event.target.value)}>
@@ -155,22 +155,6 @@ export function CatalogFilters({ genres, studios, years, basePath = "/browse" }:
             {genres.map((genre) => (
               <option key={genre.slug} value={genre.slug}>
                 {genre.name}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label className="block">
-          <span className="label">Studio</span>
-          <select
-            className="input"
-            value={current("studio")}
-            onChange={(event) => update("studio", event.target.value)}
-          >
-            <option value="">Semua studio</option>
-            {studios.map((studio) => (
-              <option key={studio.slug} value={studio.slug}>
-                {studio.name}
               </option>
             ))}
           </select>

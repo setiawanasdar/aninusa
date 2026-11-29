@@ -4,7 +4,7 @@ import { catalogQuerySchema } from "@aninusa/types";
 import { AnimeCard } from "@/components/anime-card";
 import { CatalogFilters } from "@/components/catalog-filters";
 import { Pagination } from "@/components/pagination";
-import { listAnime, listGenres, listSeasonYears, listStudios } from "@/lib/catalog";
+import { listAnime, listGenres, listSeasonYears } from "@/lib/catalog";
 
 export const metadata: Metadata = {
   title: "Jelajahi katalog anime",
@@ -27,10 +27,9 @@ export default async function BrowsePage({ searchParams }: BrowsePageProps) {
   const parsed = catalogQuerySchema.safeParse(normalized);
   const query = parsed.success ? parsed.data : catalogQuerySchema.parse({});
 
-  const [result, genres, studios, years] = await Promise.all([
+  const [result, genres, years] = await Promise.all([
     listAnime(query),
     listGenres(),
-    listStudios(),
     listSeasonYears(),
   ]);
 
@@ -44,7 +43,7 @@ export default async function BrowsePage({ searchParams }: BrowsePageProps) {
       </header>
 
       <Suspense fallback={<div className="skeleton h-40 w-full" />}>
-        <CatalogFilters genres={genres} studios={studios} years={years} />
+        <CatalogFilters genres={genres} years={years} />
       </Suspense>
 
       {result.items.length === 0 ? (

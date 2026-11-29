@@ -298,4 +298,68 @@ describe("Manga Service & Helpers", () => {
       expect(sections.featured?.title).toBe("Popular 1");
     });
   });
+
+  describe("Direct Komiku HTML fallback", () => {
+    it("falls back to direct komiku.org detail HTML when proxy returns 500", async () => {
+      mockFetch
+        .mockResolvedValueOnce({ ok: false, status: 500 })
+        .mockResolvedValueOnce({
+          ok: true,
+          text: async () => `
+            <html>
+              <h1>Komik Sample Hero</h1>
+              <div class="ims"><img src="https://thumbnail.komiku.org/hero.jpg" /></div>
+              <table class="inftable">
+                <tr><td>Judul:</td><td>Sample Hero</td></tr>
+                <tr><td>Tipe:</td><td><strong>Manhwa</strong></td></tr>
+                <tr><td>Pengarang:</td><td>Author X</td></tr>
+                <tr><td>Status:</td><td>Ongoing</td></tr>
+              </table>
+              <ul class="genre"><li><a href="/genre/action/"><span>Action</span></a></li></ul>
+              <p class="desc">Sinopsis singkat hero.</p>
+              <td class="judulseries"><a href="/sample-hero-chapter-2/">Chapter 2</a></td>
+              <td class="tanggalseries">29/11/2026</td>
+            </html>
+          `,
+        });
+
+      const detail = await getMangaDetail("sample-hero");
+      expect(detail).not.toBeNull();
+      expect(detail?.title).toBe("Sample Hero");
+      expect(detail?.metadata?.type).toBe("Manhwa");
+      expect(detail?.genres).toEqual(["Action"]);
+      expect(detail?.chapters).toHaveLength(1);
+      expect(detail?.chapters[0].chapterSlug).toBe("sample-hero-chapter-2");
+    });
+
+    it("falls back to direct komiku.org chapter HTML and filters promo banners", async () => {
+      mockFetch
+        .mockResolvedValueOnce({ ok: false, status: 500 })
+        .mockResolvedValueOnce({
+          ok: true,
+          text: async () => `
+            <html>
+              <h1>Sample Hero Chapter 2</h1>
+              <section id="Baca_Komik">
+                <img src="https://komiku.org/asset/img/opening.webp" />
+                <img src="https://img.komiku.org/uploads/p1.jpg" />
+                <img src="https://img.komiku.org/uploads/p2.jpg" />
+              </section>
+              <div class="nxpr">
+                <a href="/sample-hero-chapter-1/" class="ll">Prev</a>
+                <a href="/manga/sample-hero/" title="Sample Hero">Daftar Chapter</a>
+                <a href="/sample-hero-chapter-3/" class="rl">Next</a>
+              </div>
+            </html>
+          `,
+        });
+
+      const chapter = await getChapterDetail("sample-hero-chapter-2");
+      expect(chapter).not.toBeNull();
+      expect(chapter?.images).toHaveLength(2);
+      expect(chapter?.images[0].url).toBe("https://img.komiku.org/uploads/p1.jpg");
+      expect(chapter?.navigation.prevChapter).toBe("sample-hero-chapter-1");
+      expect(chapter?.navigation.nextChapter).toBe("sample-hero-chapter-3");
+    });
+  });
 });

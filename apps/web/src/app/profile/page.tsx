@@ -93,7 +93,7 @@ export default async function ProfilePage() {
                 href={`/manga/read/${item.lastChapterSlug}?comic=${item.comicSlug}`}
                 className="group relative flex flex-col overflow-hidden rounded-xl border border-white/10 bg-ink-900/80 p-2.5 transition-all hover:border-accent/40 hover:bg-ink-850"
               >
-                <div className="relative aspect-[3/4] w-full overflow-hidden rounded-lg bg-ink-950">
+                <div className="relative aspect-[2/3] w-full overflow-hidden rounded-lg bg-ink-950">
                   {item.thumbnail ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
@@ -151,7 +151,7 @@ export default async function ProfilePage() {
                 href={`/manga/${item.comicSlug}`}
                 className="group relative flex flex-col overflow-hidden rounded-xl border border-white/10 bg-ink-900/80 p-2.5 transition-all hover:border-accent/40 hover:bg-ink-850"
               >
-                <div className="relative aspect-[3/4] w-full overflow-hidden rounded-lg bg-ink-950">
+                <div className="relative aspect-[2/3] w-full overflow-hidden rounded-lg bg-ink-950">
                   {item.thumbnail ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img

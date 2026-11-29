@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Info, Play, Star } from "lucide-react";
+import { ChevronLeft, ChevronRight, Info, Play, Star } from "lucide-react";
 import type { AnimeSummary } from "@aninusa/types";
 
 interface HeroProps {
@@ -13,6 +13,7 @@ interface HeroProps {
 export function Hero({ anime }: HeroProps) {
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
+  const touchStartX = useRef<number | null>(null);
 
   useEffect(() => {
     if (anime.length <= 1 || paused) return;
@@ -23,7 +24,11 @@ export function Hero({ anime }: HeroProps) {
   }, [anime.length, paused]);
 
   if (!anime.length) return null;
-  const current = anime[Math.min(active, anime.length - 1)]!;
+  const safeIndex = Math.min(active, anime.length - 1);
+  const current = anime[safeIndex]!;
+
+  const goPrev = () => setActive((idx) => (idx - 1 + anime.length) % anime.length);
+  const goNext = () => setActive((idx) => (idx + 1) % anime.length);
 
   return (
     <section
@@ -31,14 +36,26 @@ export function Hero({ anime }: HeroProps) {
       aria-label="Anime unggulan"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
+      onTouchStart={(e) => {
+        touchStartX.current = e.touches[0]?.clientX ?? null;
+      }}
+      onTouchEnd={(e) => {
+        if (touchStartX.current === null || anime.length <= 1) return;
+        const delta = (e.changedTouches[0]?.clientX ?? touchStartX.current) - touchStartX.current;
+        touchStartX.current = null;
+        if (Math.abs(delta) > 48) {
+          if (delta > 0) goPrev();
+          else goNext();
+        }
+      }}
     >
       {anime.map((item, index) => (
         <div
           key={item.id}
           className={`absolute inset-0 transition-opacity duration-700 ${
-            index === active ? "opacity-100" : "opacity-0"
+            index === safeIndex ? "opacity-100" : "opacity-0"
           }`}
-          aria-hidden={index !== active}
+          aria-hidden={index !== safeIndex}
         >
           {(() => {
             const raw = item.banner || item.poster;
@@ -65,23 +82,27 @@ export function Hero({ anime }: HeroProps) {
       ))}
 
       <div className="absolute inset-0 bg-gradient-to-r from-ink-950 via-ink-950/85 to-transparent" />
-      <div className="absolute inset-0 bg-gradient-to-t from-ink-950 via-ink-950/30 to-transparent" />
+      <div className="absolute inset-0 bg-gradient-to-t from-ink-950 via-ink-950/35 to-transparent" />
 
-      <div className="container-page relative z-10 flex min-h-[420px] flex-col justify-end pb-10 pt-24 sm:min-h-[480px] lg:min-h-[540px] lg:pb-14">
-        <div className="max-w-2xl animate-fade-up">
+      <div className="container-page relative z-10 flex min-h-[420px] flex-col justify-end pb-8 pt-24 sm:min-h-[480px] lg:min-h-[540px] lg:pb-12">
+        <div key={current.id} className="max-w-2xl animate-fade-up">
           <div className="mb-3 flex flex-wrap items-center gap-2 text-xs font-semibold">
             {current.score !== null && (
-              <span className="inline-flex items-center gap-1 rounded-md bg-amber-400/15 px-2 py-0.5 text-amber-300 border border-amber-400/25">
+              <span className="inline-flex items-center gap-1 rounded-md border border-amber-400/25 bg-amber-400/15 px-2 py-0.5 text-amber-300 tabular-nums">
                 <Star className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
                 <span>{current.score.toFixed(1)}</span>
               </span>
             )}
-            <span className="rounded-md border border-white/10 bg-white/[0.06] px-2 py-0.5 text-white/80">{current.type}</span>
+            <span className="rounded-md border border-white/10 bg-white/[0.06] px-2 py-0.5 text-white/80">
+              {current.type}
+            </span>
             {current.year && (
-              <span className="rounded-md border border-white/10 bg-white/[0.06] px-2 py-0.5 text-white/80">{current.year}</span>
+              <span className="rounded-md border border-white/10 bg-white/[0.06] px-2 py-0.5 text-white/80 tabular-nums">
+                {current.year}
+              </span>
             )}
             {current.latestEpisode !== null && (
-              <span className="rounded-md border border-accent/30 bg-accent/15 px-2 py-0.5 text-accent font-bold">
+              <span className="rounded-md border border-accent/30 bg-accent/15 px-2 py-0.5 font-bold text-accent">
                 Episode {current.latestEpisode}
               </span>
             )}
@@ -91,12 +112,12 @@ export function Hero({ anime }: HeroProps) {
             {current.title}
           </h1>
           {current.englishTitle && current.englishTitle !== current.title && (
-            <p className="mt-1 text-sm text-white/50">{current.englishTitle}</p>
+            <p className="mt-1 text-sm text-white/55">{current.englishTitle}</p>
           )}
 
-          <p className="mt-3 line-clamp-3 max-w-xl text-sm leading-relaxed text-white/70">
+          <p className="mt-3 line-clamp-3 max-w-xl text-sm leading-relaxed text-white/75">
             {current.genres.length > 0 && (
-              <span className="mr-2 font-medium text-white/85">{current.genres.slice(0, 3).join(" · ")}</span>
+              <span className="mr-2 font-medium text-white/90">{current.genres.slice(0, 3).join(" · ")}</span>
             )}
             {current.synopsis
               ? current.synopsis.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim()
@@ -105,34 +126,61 @@ export function Hero({ anime }: HeroProps) {
 
           <div className="mt-6 flex flex-wrap items-center gap-3">
             <Link
-              href={`/anime/${current.slug}`}
+              href={`/anime/${current.slug}/episode-1`}
               className="btn-primary px-6"
-              aria-label={`Tonton ${current.title}`}
+              aria-label={`Tonton ${current.title} episode 1`}
             >
               <Play className="h-4 w-4 fill-current" aria-hidden="true" />
-              Tonton sekarang
+              Tonton Episode 1
             </Link>
             <Link href={`/anime/${current.slug}`} className="btn-secondary px-5">
               <Info className="h-4 w-4" aria-hidden="true" />
-              Detail
+              Detail &amp; Episode
             </Link>
           </div>
 
           {anime.length > 1 && (
-            <div className="mt-6 flex items-center gap-2" role="tablist" aria-label="Pilih anime unggulan">
-              {anime.map((item, index) => (
+            <div className="mt-5 flex items-center justify-between gap-4">
+              <div className="flex items-center gap-1" role="tablist" aria-label="Pilih anime unggulan">
+                {anime.map((item, index) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={index === safeIndex}
+                    aria-label={item.title}
+                    onClick={() => setActive(index)}
+                    className="group flex h-8 items-center justify-center px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded"
+                  >
+                    <span
+                      className={`block h-1.5 rounded-full transition-all duration-300 ${
+                        index === safeIndex
+                          ? "w-8 bg-accent"
+                          : "w-4 bg-white/30 group-hover:bg-white/55"
+                      }`}
+                    />
+                  </button>
+                ))}
+              </div>
+
+              <div className="hidden items-center gap-1.5 sm:flex">
                 <button
-                  key={item.id}
                   type="button"
-                  role="tab"
-                  aria-selected={index === active}
-                  aria-label={item.title}
-                  onClick={() => setActive(index)}
-                  className={`h-1.5 rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
-                    index === active ? "w-8 bg-accent" : "w-4 bg-white/30 hover:bg-white/50"
-                  }`}
-                />
-              ))}
+                  onClick={goPrev}
+                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-black/40 text-white/75 backdrop-blur-sm transition-colors hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                  aria-label="Slide sebelumnya"
+                >
+                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={goNext}
+                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-black/40 text-white/75 backdrop-blur-sm transition-colors hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                  aria-label="Slide berikutnya"
+                >
+                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
             </div>
           )}
         </div>

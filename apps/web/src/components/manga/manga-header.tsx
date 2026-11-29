@@ -61,18 +61,18 @@ export function MangaHeader({ user }: MangaHeaderProps) {
   return (
     <header className="sticky top-0 z-50 border-b border-white/[0.08] bg-ink-950/95 backdrop-blur-md">
       <div className="container-page flex h-16 items-center gap-2 sm:gap-5 w-full">
-        {/* Brand Logo */}
+        {/* Brand Logo — unified with SiteHeader */}
         <Link
           href="/manga"
-          className="flex shrink-0 items-center gap-1.5 sm:gap-2"
+          className="flex shrink-0 items-center gap-2"
           aria-label="AniNusa Manga beranda"
         >
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-tr from-accent to-red-500 text-white shadow-md shadow-accent/20">
-            <BookOpen className="h-3.5 w-3.5" />
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-accent font-display text-sm font-black text-white shadow-sm">
+            A
           </span>
-          <span className="text-[16px] sm:text-[17px] font-extrabold tracking-tight text-white">
+          <span className="font-display text-[16px] sm:text-[17px] font-extrabold tracking-tight text-white">
             Ani<span className="text-accent">Nusa</span>{" "}
-            <span className="hidden sm:inline-block text-[10px] font-bold uppercase tracking-wider text-accent border border-accent/30 bg-accent/15 px-1.5 py-0.5 rounded">
+            <span className="hidden sm:inline-block rounded border border-accent/30 bg-accent/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-accent">
               Manga
             </span>
           </span>

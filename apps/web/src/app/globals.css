@@ -26,6 +26,17 @@
   body {
     @apply min-h-screen bg-ink-950 font-sans text-[15px] leading-relaxed text-white/90 overflow-x-hidden max-w-full;
     text-rendering: optimizeLegibility;
+    caret-color: var(--accent);
+  }
+
+  h1,
+  h2,
+  h3 {
+    @apply font-display;
+  }
+
+  a {
+    text-underline-offset: 3px;
   }
 
   ::selection {

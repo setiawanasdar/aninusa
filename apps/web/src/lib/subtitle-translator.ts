@@ -73,13 +73,15 @@ export function serializeVtt(header: string, cues: VttCue[]): string {
 
 async function translateBatch(texts: string[], targetLang = "id"): Promise<string[]> {
   if (texts.length === 0) return [];
+  const safeLang = /^[a-z]{2,3}(?:-[a-z]{2})?$/i.test(targetLang) ? targetLang : "id";
   const joined = texts.map((t) => t.replace(/\n/g, " <br> ")).join("\n---\n");
-  const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${targetLang}&dt=t&q=${encodeURIComponent(
-    joined,
-  )}`;
+  const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${encodeURIComponent(
+    safeLang,
+  )}&dt=t&q=${encodeURIComponent(joined)}`;
 
   try {
     const res = await fetch(url, {
+      signal: AbortSignal.timeout(10_000),
       headers: {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
       },
@@ -133,8 +135,9 @@ export async function translateVttFromUrl(
   if (hit) return hit;
 
   const response = await fetch(sourceUrl, {
+    signal: AbortSignal.timeout(12_000),
     headers: {
-      "User-Agent": "Mozilla/5.0",
+      "User-Agent": "AniNusaSubtitleProxy/1.0",
       Accept: "text/vtt,text/plain,*/*",
     },
   });
@@ -143,7 +146,11 @@ export async function translateVttFromUrl(
     throw new Error(`Failed to fetch source subtitle: ${response.status}`);
   }
 
-  const rawText = await response.text();
+  const buffer = await response.arrayBuffer();
+  if (buffer.byteLength > 1_000_000) {
+    throw new Error("Source subtitle exceeds 1MB limit");
+  }
+  const rawText = new TextDecoder().decode(buffer);
   const translated = await translateVttText(rawText, targetLang);
 
   // Cache for 7 days (604800 seconds)

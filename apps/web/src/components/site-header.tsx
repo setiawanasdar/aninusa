@@ -8,7 +8,6 @@ import {
   Clock,
   LayoutDashboard,
   LogOut,
-  Menu,
   Search,
   User as UserIcon,
   X,
@@ -31,7 +30,6 @@ interface SiteHeaderProps {
 export function SiteHeader({ user }: SiteHeaderProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -45,7 +43,6 @@ export function SiteHeader({ user }: SiteHeaderProps) {
   }, []);
 
   useEffect(() => {
-    setMobileOpen(false);
     setSearchOpen(false);
     setMenuOpen(false);
   }, [pathname]);
@@ -67,15 +64,18 @@ export function SiteHeader({ user }: SiteHeaderProps) {
 
   return (
     <header
-      className={`sticky top-0 z-50 border-b transition-colors duration-200 overflow-x-clip max-w-full ${
-        scrolled || mobileOpen
+      className={`sticky top-0 z-50 border-b transition-colors duration-200 max-w-full ${
+        scrolled || searchOpen
           ? "border-white/[0.08] bg-ink-950/95 backdrop-blur-md"
           : "border-transparent bg-gradient-to-b from-ink-950/90 to-transparent"
       }`}
     >
-      <div className="container-page flex h-16 items-center gap-2 sm:gap-4 w-full">
-        <Link href="/" className="flex shrink-0 items-center" aria-label="AniNusa beranda">
-          <span className="text-[16px] sm:text-[17px] font-extrabold tracking-tight text-white">
+      <div className="container-page flex h-16 items-center gap-2.5 sm:gap-4 w-full">
+        <Link href="/" className="flex shrink-0 items-center gap-2" aria-label="AniNusa beranda">
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-accent font-display text-sm font-black text-white shadow-sm">
+            A
+          </span>
+          <span className="font-display text-[16px] sm:text-[17px] font-extrabold tracking-tight text-white">
             Ani<span className="text-accent">Nusa</span>
           </span>
         </Link>
@@ -109,10 +109,10 @@ export function SiteHeader({ user }: SiteHeaderProps) {
             type="button"
             onClick={() => setSearchOpen((open) => !open)}
             className="rounded-lg p-2 text-white/70 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent lg:hidden"
-            aria-label="Cari anime"
+            aria-label={searchOpen ? "Tutup pencarian" : "Cari anime"}
             aria-expanded={searchOpen}
           >
-            <Search className="h-5 w-5" aria-hidden="true" />
+            {searchOpen ? <X className="h-5 w-5" aria-hidden="true" /> : <Search className="h-5 w-5" aria-hidden="true" />}
           </button>
 
           {user && (user.role === "ADMIN" || user.role === "MODERATOR") && (
@@ -130,7 +130,7 @@ export function SiteHeader({ user }: SiteHeaderProps) {
               <button
                 type="button"
                 onClick={() => setMenuOpen((open) => !open)}
-                className="flex items-center gap-1.5 rounded-md p-1 sm:p-1.5 sm:pr-2 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                className="flex items-center gap-1.5 rounded-lg p-1 sm:p-1.5 sm:pr-2 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                 aria-haspopup="menu"
                 aria-expanded={menuOpen}
               >
@@ -145,7 +145,7 @@ export function SiteHeader({ user }: SiteHeaderProps) {
               {menuOpen && (
                 <div
                   role="menu"
-                  className="absolute right-0 top-[calc(100%+0.5rem)] w-56 overflow-hidden rounded-xl border border-white/10 bg-ink-850 py-1 shadow-2xl"
+                  className="absolute right-0 top-[calc(100%+0.5rem)] z-50 w-56 overflow-hidden rounded-xl border border-white/10 bg-ink-850 py-1 shadow-2xl"
                 >
                   <Link
                     href="/profile"
@@ -198,76 +198,12 @@ export function SiteHeader({ user }: SiteHeaderProps) {
               </Link>
             </div>
           )}
-
-          <button
-            type="button"
-            onClick={() => setMobileOpen((open) => !open)}
-            className="shrink-0 rounded-md p-1.5 sm:p-2 text-white/70 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent md:hidden"
-            aria-label={mobileOpen ? "Tutup menu" : "Buka menu"}
-            aria-expanded={mobileOpen}
-          >
-            {mobileOpen ? <X className="h-5 w-5" aria-hidden="true" /> : <Menu className="h-5 w-5" aria-hidden="true" />}
-          </button>
         </div>
       </div>
 
       {searchOpen && (
-        <div className="border-t border-white/10 px-4 py-3 lg:hidden">
+        <div className="border-t border-white/10 bg-ink-900 px-4 py-3 lg:hidden">
           <SearchBox autoFocus compact />
-        </div>
-      )}
-
-      {mobileOpen && (
-        <div className="border-t border-white/10 px-4 py-3 md:hidden">
-          <nav className="space-y-1" aria-label="Navigasi seluler">
-            {NAV_ITEMS.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className="block rounded-md px-3 py-2.5 text-sm font-medium text-white/75 hover:bg-white/[0.06] hover:text-white"
-              >
-                {item.label}
-              </Link>
-            ))}
-            {user && (
-              <div className="border-t border-white/10 pt-2 space-y-1">
-                {(user.role === "ADMIN" || user.role === "MODERATOR") && (
-                  <Link
-                    href="/admin"
-                    className="flex items-center gap-2 rounded-md px-3 py-2.5 text-sm font-semibold text-accent hover:bg-white/[0.06]"
-                  >
-                    <LayoutDashboard className="h-4 w-4" aria-hidden="true" />
-                    Dasbor Admin
-                  </Link>
-                )}
-                <Link
-                  href="/profile"
-                  className="flex items-center gap-2 rounded-md px-3 py-2.5 text-sm font-medium text-white/75 hover:bg-white/[0.06] hover:text-white"
-                >
-                  <UserIcon className="h-4 w-4" aria-hidden="true" />
-                  Profil saya ({user.username})
-                </Link>
-                <button
-                  type="button"
-                  onClick={logout}
-                  className="flex w-full items-center gap-2 rounded-md px-3 py-2.5 text-left text-sm text-red-400 hover:bg-white/[0.06]"
-                >
-                  <LogOut className="h-4 w-4" aria-hidden="true" />
-                  Keluar
-                </button>
-              </div>
-            )}
-            {!user && (
-              <div className="grid grid-cols-2 gap-2 pt-2">
-                <Link href="/login" className="btn-secondary">
-                  Masuk
-                </Link>
-                <Link href="/register" className="btn-primary">
-                  Daftar
-                </Link>
-              </div>
-            )}
-          </nav>
         </div>
       )}
     </header>

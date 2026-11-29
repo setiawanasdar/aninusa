@@ -218,3 +218,30 @@ describe("authenticated mutations", () => {
     expect(response.status).toBe(403);
   });
 });
+
+describe("subtitle translation security", () => {
+  it("blocks private and non-allowlisted hosts on GET /api/subtitles/translate", async () => {
+    const { GET } = await import("./subtitles/translate/route");
+
+    const privateRes = await GET(request("/api/subtitles/translate?url=http://127.0.0.1/secret.vtt&lang=id"));
+    expect(privateRes.status).toBe(403);
+
+    const unlistedRes = await GET(request("/api/subtitles/translate?url=https://evil.example/sub.vtt&lang=id"));
+    expect(unlistedRes.status).toBe(403);
+
+    const invalidLangRes = await GET(request("/api/subtitles/translate?url=https://example.com/sub.vtt&lang=id%26dt=rm"));
+    expect(invalidLangRes.status).toBe(400);
+  });
+
+  it("blocks cross-origin POST requests on /api/subtitles/translate", async () => {
+    const { POST } = await import("./subtitles/translate/route");
+    const res = await POST(
+      request("/api/subtitles/translate", {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: "https://evil.example" },
+        body: JSON.stringify({ vtt: "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nHello", lang: "id" }),
+      }),
+    );
+    expect(res.status).toBe(403);
+  });
+});

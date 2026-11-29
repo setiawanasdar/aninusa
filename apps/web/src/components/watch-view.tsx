@@ -124,6 +124,12 @@ export function WatchView({
   // Auto-record initial watch presence for authenticated users
   useEffect(() => {
     if (!authenticated || !episode.id) return;
+    // catalog.ts stores duration in minutes (e.g. 24), while watch-progress stores seconds (e.g. 1440)
+    const durationSeconds = episode.duration
+      ? episode.duration < 180
+        ? episode.duration * 60
+        : episode.duration
+      : 1440;
     const timer = setTimeout(() => {
       fetch("/api/watch-progress", {
         method: "POST",
@@ -131,7 +137,7 @@ export function WatchView({
         body: JSON.stringify({
           episodeId: episode.id,
           progress: startAt || 1,
-          duration: episode.duration || 1440,
+          duration: durationSeconds,
           completed: false,
           animeSlug: anime.slug,
           animeTitle: anime.title,

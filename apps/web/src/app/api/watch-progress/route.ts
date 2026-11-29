@@ -26,9 +26,9 @@ export async function POST(request: Request) {
     });
 
     if (!episode) {
-      // Auto-provision Anime record if not present
+      // Auto-provision Anime record safely with upsert to prevent concurrent unique constraint races
       const rawAnimeSlug =
-        input.animeSlug?.trim() || input.episodeId.split(/-(?:episode-)?\d+$/i)[0] || "anime";
+        input.animeSlug?.trim() || input.episodeId.split(/[:-](?:episode-)?\d+(?:\.\d+)?$/i)[0] || "anime";
       let anime = await prisma.anime.findFirst({
         where: {
           OR: [{ slug: rawAnimeSlug }, { id: rawAnimeSlug }],
@@ -37,8 +37,10 @@ export async function POST(request: Request) {
       });
 
       if (!anime) {
-        anime = await prisma.anime.create({
-          data: {
+        anime = await prisma.anime.upsert({
+          where: { slug: rawAnimeSlug },
+          update: {},
+          create: {
             id: rawAnimeSlug,
             slug: rawAnimeSlug,
             title: input.animeTitle || rawAnimeSlug.replace(/-/g, " "),
@@ -48,10 +50,12 @@ export async function POST(request: Request) {
         });
       }
 
-      // Auto-provision Episode record
+      // Auto-provision Episode record safely with upsert on (animeId, episodeNumber)
       const epNum = input.episodeNumber ?? 1;
-      episode = await prisma.episode.create({
-        data: {
+      episode = await prisma.episode.upsert({
+        where: { animeId_episodeNumber: { animeId: anime.id, episodeNumber: epNum } },
+        update: {},
+        create: {
           id: input.episodeId,
           animeId: anime.id,
           episodeNumber: epNum,

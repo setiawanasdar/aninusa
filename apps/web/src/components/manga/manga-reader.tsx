@@ -20,9 +20,17 @@ interface MangaReaderProps {
   chapter: ChapterDetail;
   chaptersList?: MangaChapterItem[];
   comicThumbnail?: string | null;
+  authenticated?: boolean;
 }
 
-export function MangaReader({ chapter, chaptersList = [], comicThumbnail }: MangaReaderProps) {
+const READER_PREFS_KEY = "aninusa:manga-reader:prefs";
+
+export function MangaReader({
+  chapter,
+  chaptersList = [],
+  comicThumbnail,
+  authenticated = false,
+}: MangaReaderProps) {
   const router = useRouter();
   const readerContainerRef = useRef<HTMLDivElement>(null);
 
@@ -37,9 +45,42 @@ export function MangaReader({ chapter, chaptersList = [], comicThumbnail }: Mang
   const totalImages = chapter.images.length;
   const comicSlug = chapter.comic.slug;
 
-  // Auto-record reading history with debounce
+  // Restore saved reader preferences
   useEffect(() => {
-    if (!comicSlug || !chapter.chapterSlug) return;
+    try {
+      const raw = window.localStorage.getItem(READER_PREFS_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as { mode?: string; widthMode?: string };
+      if (parsed.mode === "webtoon" || parsed.mode === "paged") setMode(parsed.mode);
+      if (parsed.widthMode === "md" || parsed.widthMode === "lg" || parsed.widthMode === "full") {
+        setWidthMode(parsed.widthMode);
+      }
+    } catch {
+      /* ignore corrupted local prefs */
+    }
+  }, []);
+
+  // Persist reader preferences
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(READER_PREFS_KEY, JSON.stringify({ mode, widthMode }));
+    } catch {
+      /* storage may be unavailable */
+    }
+  }, [mode, widthMode]);
+
+  // Keep fullscreen state synchronized when user exits with Esc
+  useEffect(() => {
+    const onFullscreenChange = () => {
+      setFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener("fullscreenchange", onFullscreenChange);
+    return () => document.removeEventListener("fullscreenchange", onFullscreenChange);
+  }, []);
+
+  // Auto-record reading history with debounce (authenticated users only to avoid 401 spam)
+  useEffect(() => {
+    if (!authenticated || !comicSlug || !chapter.chapterSlug) return;
 
     const timer = setTimeout(() => {
       fetch("/api/manga/history", {
@@ -54,12 +95,12 @@ export function MangaReader({ chapter, chaptersList = [], comicThumbnail }: Mang
           lastPage: currentPage,
         }),
       }).catch(() => {
-        // Silently catch if unauthenticated or offline
+        // Silently catch if offline
       });
     }, 1200);
 
     return () => clearTimeout(timer);
-  }, [comicSlug, chapter.comic.title, chapter.chapterSlug, chapter.title, currentPage, comicThumbnail]);
+  }, [authenticated, comicSlug, chapter.comic.title, chapter.chapterSlug, chapter.title, currentPage, comicThumbnail]);
 
   // Sync title and listen for keyboard navigation
   useEffect(() => {
@@ -348,7 +389,7 @@ export function MangaReader({ chapter, chaptersList = [], comicThumbnail }: Mang
       </header>
 
       {/* Main Reading Canvas */}
-      <main className="flex-1 flex flex-col items-center justify-start py-4 sm:py-6 px-1 sm:px-4">
+      <div className="flex-1 flex flex-col items-center justify-start py-4 sm:py-6 px-1 sm:px-4">
         {mode === "webtoon" ? (
           /* Webtoon / Continuous Vertical Strip */
           <div className={`w-full ${maxWidthClass} flex flex-col items-center space-y-0 shadow-2xl`}>
@@ -513,7 +554,7 @@ export function MangaReader({ chapter, chaptersList = [], comicThumbnail }: Mang
             )}
           </div>
         </div>
-      </main>
+      </div>
     </div>
   );
 }

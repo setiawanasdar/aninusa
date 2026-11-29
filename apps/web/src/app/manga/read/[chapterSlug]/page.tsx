@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { MangaReader } from "@/components/manga/manga-reader";
+import { getSessionUser } from "@/lib/auth";
 import { getChapterDetail, getMangaDetail } from "@/lib/manga";
 
 export const dynamic = "force-dynamic";
@@ -40,7 +41,10 @@ export default async function MangaReaderPage({
   const rawParams = await searchParams;
   const comicSlug = typeof rawParams.comic === "string" ? rawParams.comic : undefined;
 
-  const chapter = await getChapterDetail(chapterSlug, comicSlug);
+  const [chapter, user] = await Promise.all([
+    getChapterDetail(chapterSlug, comicSlug),
+    getSessionUser(),
+  ]);
 
   if (!chapter) {
     notFound();
@@ -63,6 +67,7 @@ export default async function MangaReaderPage({
       chapter={chapter}
       chaptersList={chaptersList}
       comicThumbnail={comicThumbnail}
+      authenticated={Boolean(user)}
     />
   );
 }
