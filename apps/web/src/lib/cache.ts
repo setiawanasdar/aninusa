@@ -45,8 +45,8 @@ export function cache(): CacheAdapter {
 }
 
 export const CACHE_KEYS = {
-  home: "catalog:home:v1",
-  catalog: (query: string) => `catalog:list:v1:${query}`,
+  home: "catalog:home:v2",
+  catalog: (query: string) => `catalog:list:v2:${query}`,
   anime: (slug: string) => `catalog:anime:v1:${slug}`,
   playback: (episodeId: string) => `catalog:playback:v2:${episodeId}`,
   genres: "catalog:genres:v1",

@@ -225,5 +225,80 @@ describe("Catalog Service (/browse, /season, /genre)", () => {
       expect(res.items[0]?.season).toBe("WINTER");
       expect(res.items[0]?.year).toBe(2026);
     });
+
+    it("routes sort=newest to real release years instead of /new-release archive uploads", async () => {
+      const currentYear = new Date().getFullYear();
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          success: true,
+          results: {
+            totalPages: 13,
+            data: [
+              { slug: "fresh-anime-1", title: "Fresh 2026 Anime", type: "TV", rating: "8.1" },
+            ],
+          },
+        }),
+      });
+
+      const res = await listAnime({ sort: "newest", page: 1, perPage: 24 });
+      const calledUrl = String(mockFetch.mock.calls[0]?.[0] ?? "");
+      expect(calledUrl).toContain(`/filter?page=1&year=${currentYear}`);
+      expect(calledUrl).not.toContain("/new-release");
+      expect(res.items[0]?.title).toBe("Fresh 2026 Anime");
+      expect(res.items[0]?.year).toBe(currentYear);
+    });
+
+    it("never stamps year 2026 onto old anime when combining year=2026 with DIRECT_GENRE_SLUGS", async () => {
+      mockFetch
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({
+            success: true,
+            results: {
+              totalPages: 2,
+              data: [
+                { slug: "real-2026-ecchi", title: "Real 2026 Ecchi", type: "TV", rating: "7.2" },
+                { slug: "old-2015-ecchi", title: "Old 2015 Ecchi", type: "TV", rating: "7.5" },
+              ],
+            },
+          }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({
+            success: true,
+            results: {
+              slug: "real-2026-ecchi",
+              title: "Real 2026 Ecchi",
+              premiered: "FALL 2026",
+              status: "Currently Airing",
+              type: "TV",
+              malScore: "7.2",
+              genres: ["Comedy", "Ecchi"],
+            },
+          }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({
+            success: true,
+            results: {
+              slug: "old-2015-ecchi",
+              title: "Old 2015 Ecchi",
+              premiered: "SPRING 2015",
+              status: "Finished Airing",
+              type: "TV",
+              malScore: "7.5",
+              genres: ["Action", "Ecchi"],
+            },
+          }),
+        });
+
+      const res = await listAnime({ genre: "ecchi", year: 2026, page: 1, perPage: 24 });
+      expect(res.items).toHaveLength(1);
+      expect(res.items[0]?.title).toBe("Real 2026 Ecchi");
+      expect(res.items[0]?.year).toBe(2026);
+    });
   });
 });
