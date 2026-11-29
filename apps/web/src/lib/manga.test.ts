@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   cleanComicSlug,
   getChapterDetail,
+  getMangaByGenre,
+  getMangaByType,
   getMangaDetail,
   getMangaHomeSections,
   getMangaLatest,
@@ -360,6 +362,99 @@ describe("Manga Service & Helpers", () => {
       expect(chapter?.images[0].url).toBe("https://img.komiku.org/uploads/p1.jpg");
       expect(chapter?.navigation.prevChapter).toBe("sample-hero-chapter-1");
       expect(chapter?.navigation.nextChapter).toBe("sample-hero-chapter-3");
+    });
+  });
+
+  describe("Paginated proxy endpoints & defensive navigation", () => {
+    it("uses /api/latest?page=2 for page > 1", async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          success: true,
+          count: 1,
+          results: [
+            {
+              title: "Page Two Comic",
+              slug: "page-two-comic",
+              type: "Manhwa",
+              thumbnail: "https://i2.wp.com/p2.jpg",
+              latestChapter: { title: "Ch.10", chapterSlug: "page-two-comic-chapter-10" },
+            },
+          ],
+        }),
+      });
+
+      const res = await getMangaLatest(2);
+      expect(mockFetch).toHaveBeenCalledWith(
+        expect.stringContaining("/api/latest?page=2"),
+        expect.any(Object),
+      );
+      expect(res.items[0].slug).toBe("page-two-comic");
+    });
+
+    it("uses /api/type/:type?page=N for manhwa/manga/manhua tabs", async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          success: true,
+          count: 1,
+          results: [
+            { title: "Manhua Hit", slug: "manhua-hit", type: "Manhua", thumbnail: "https://i2.wp.com/mh.jpg" },
+          ],
+        }),
+      });
+
+      const res = await getMangaByType("manhua", 2);
+      expect(mockFetch).toHaveBeenCalledWith(
+        expect.stringContaining("/api/type/manhua?page=2"),
+        expect.any(Object),
+      );
+      expect(res.items[0].slug).toBe("manhua-hit");
+    });
+
+    it("uses /api/genre/:genre?page=N for genre pages", async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          success: true,
+          count: 1,
+          results: [
+            { title: "Romance Hit", slug: "romance-hit", type: "Manhwa", thumbnail: "https://i2.wp.com/rom.jpg" },
+          ],
+        }),
+      });
+
+      const res = await getMangaByGenre("romance", 2);
+      expect(mockFetch).toHaveBeenCalledWith(
+        expect.stringContaining("/api/genre/romance?page=2"),
+        expect.any(Object),
+      );
+      expect(res.items[0].slug).toBe("romance-hit");
+    });
+
+    it("handles both string and object navigation payloads without crashing", async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          success: true,
+          count: 1,
+          results: {
+            title: "Nano Machine Chapter 2",
+            chapterSlug: "nano-machine-chapter-2",
+            comic: { title: "Nano Machine", slug: "nano-machine" },
+            navigation: {
+              prevChapter: { title: "Chapter 1", chapterSlug: "nano-machine-chapter-1" },
+              nextChapter: "nano-machine-chapter-3",
+            },
+            totalImages: 1,
+            images: [{ page: 1, url: "https://cdn.example/1.jpg" }],
+          },
+        }),
+      });
+
+      const res = await getChapterDetail("nano-machine-chapter-2", "nano-machine");
+      expect(res?.navigation.prevChapter).toBe("nano-machine-chapter-1");
+      expect(res?.navigation.nextChapter).toBe("nano-machine-chapter-3");
     });
   });
 });
