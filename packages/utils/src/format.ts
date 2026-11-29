@@ -37,11 +37,16 @@ export function formatSeasonSlug(year: number, season: Season): string {
 }
 
 export function parseSeasonSlug(value: string): { year: number; season: Season } | null {
-  const match = /^(\d{4})-([a-z]+)$/.exec(value.toLowerCase());
-  if (!match?.[1] || !match[2]) return null;
+  const lower = value.toLowerCase();
+  const yearFirst = /^(\d{4})-([a-z]+)$/.exec(lower);
+  const seasonFirst = /^([a-z]+)-(\d{4})$/.exec(lower);
 
-  const year = Number(match[1]);
-  const season = match[2].toUpperCase() as Season;
+  const yearStr = yearFirst?.[1] ?? seasonFirst?.[2];
+  const seasonStr = yearFirst?.[2] ?? seasonFirst?.[1];
+  if (!yearStr || !seasonStr) return null;
+
+  const year = Number(yearStr);
+  const season = seasonStr.toUpperCase() as Season;
   if (year < 1900 || year > 2100 || !SEASONS.includes(season)) return null;
 
   return { year, season };

@@ -64,6 +64,17 @@ function extractList(res: any): any[] {
 
 function extractTotal(res: any, fallbackCount: number, perPage = 20): number {
   if (!res) return fallbackCount;
+  // Prefer upstream totalPages so pagination never generates empty trailing pages beyond upstream's last page
+  const totalPages =
+    res.pagination?.totalPages ||
+    res.results?.pagination?.totalPages ||
+    res.results?.totalPages ||
+    res.totalPages;
+  if (typeof totalPages === "number" && totalPages > 0) {
+    if (totalPages === 1) return fallbackCount;
+    return totalPages * perPage;
+  }
+
   const total =
     res.pagination?.totalItems ||
     res.results?.pagination?.totalItems ||
@@ -72,24 +83,6 @@ function extractTotal(res: any, fallbackCount: number, perPage = 20): number {
     res.total;
   if (typeof total === "number" && total > 0) return total;
 
-  const pageSize =
-    res.pagination?.perPage ||
-    res.pagination?.pageSize ||
-    res.results?.pagination?.perPage ||
-    res.results?.pagination?.pageSize ||
-    (Array.isArray(res.results?.data) ? res.results.data.length : null) ||
-    (Array.isArray(res.results) ? res.results.length : null) ||
-    (Array.isArray(res.data) ? res.data.length : null) ||
-    (fallbackCount > 0 ? fallbackCount : perPage);
-
-  const totalPages =
-    res.pagination?.totalPages ||
-    res.results?.pagination?.totalPages ||
-    res.results?.totalPages ||
-    res.totalPages;
-  if (typeof totalPages === "number" && totalPages > 0) {
-    return totalPages * (pageSize > 0 ? pageSize : perPage);
-  }
   return fallbackCount;
 }
 
@@ -193,6 +186,13 @@ async function fetchAniKoto<T>(
 }
 
 function mapAniKotoItemToSummary(item: any): AnimeSummary {
+  return mapAniKotoWithFallback(item);
+}
+
+function mapAniKotoWithFallback(
+  item: any,
+  fallback?: { type?: AnimeType; status?: AnimeStatus; year?: number },
+): AnimeSummary {
   const slug = cleanSlug(item.slug || String(item.animeId || ""));
   const score = parseScore(item.rating || item.malScore);
   const totalEpisodes = item.total
@@ -213,6 +213,9 @@ function mapAniKotoItemToSummary(item: any): AnimeSummary {
   const rawBg = typeof item.backgroundImage === "string" ? item.backgroundImage.trim() : "";
   const banner = rawBg.startsWith("http") ? rawBg : poster;
 
+  const rawType = typeof item.type === "string" ? item.type.trim() : "";
+  const rawStatus = typeof item.status === "string" ? item.status.trim() : "";
+
   return {
     id: slug,
     slug,
@@ -221,9 +224,9 @@ function mapAniKotoItemToSummary(item: any): AnimeSummary {
     japaneseTitle: item.japaneseTitle || null,
     poster,
     banner,
-    type: mapType(item.type),
-    status: mapStatus(item.status),
-    year: item.year || parseYear(item.premiered, item.aired),
+    type: rawType ? mapType(rawType) : (fallback?.type ?? "TV"),
+    status: rawStatus ? mapStatus(rawStatus) : (fallback?.status ?? "COMPLETED"),
+    year: item.year || parseYear(item.premiered, item.aired) || fallback?.year || null,
     season: parseSeason(item.premiered, item.aired),
     score,
     popularity: 100,
@@ -265,7 +268,7 @@ export async function getHomeSections(): Promise<HomeSections> {
     fetchAniKoto<any>("/most-popular?page=1"),
     fetchAniKoto<any>("/latest-updated?page=1"),
     fetchAniKoto<any>("/new-release?page=1"),
-    fetchAniKoto<any>("/filter?status=finished-airing&page=1"),
+    fetchAniKoto<any>("/status/completed?page=1"),
     getAnimasuLatest(1).catch(() => [] as AnimeSummary[]),
   ]);
 
@@ -430,70 +433,207 @@ export async function listAnime(query: CatalogQuery): Promise<Paginated<AnimeSum
     } else if (query.season) {
       const targetSeason = query.season.toUpperCase() as Season;
       const targetYear = query.year ?? new Date().getFullYear();
-      const seasonCacheKey = `catalog:season:${targetYear}:${targetSeason}:p${page}:l${perPage}`;
+      const seasonFilterTag = [query.type, query.status, query.genre, query.sort].filter(Boolean).join(":");
+      const seasonCacheKey = `catalog:season:v2:${targetYear}:${targetSeason}:${seasonFilterTag}:p${page}:l${perPage}`;
       const hitSeason = await cache().get<Paginated<AnimeSummary>>(seasonCacheKey);
       if (hitSeason) return hitSeason;
 
-      const resPage = await fetchAniKoto<any>(`/filter?year=${targetYear}&page=${page}`);
-      const pool = extractList(resPage).map(mapAniKotoItemToSummary);
+      // Upstream /filter?year=YYYY is ordered newest-first (FALL -> SUMMER -> SPRING -> WINTER)
+      const resFirst = await fetchAniKoto<any>(`/filter?year=${targetYear}&page=1`, { timeoutMs: 6000 });
+      const yearTotalPages = Math.max(
+        1,
+        Number(resFirst?.results?.totalPages ?? resFirst?.pagination?.totalPages ?? 1) || 1,
+      );
 
-      // Enrich at most 12 items in small batches of 4 to avoid hammering upstream with N+1 storms
-      const toCheck = pool.slice(0, 12);
-      const resolved: AnimeSummary[] = [];
-      for (let i = 0; i < toCheck.length; i += 4) {
-        const batch = await Promise.all(
-          toCheck.slice(i, i + 4).map(async (item) => {
-            if (item.season) return item;
-            try {
-              const info = await getAnimeBySlug(item.slug);
-              if (info?.season) return { ...item, season: info.season };
-            } catch {
-              /* ignore */
-            }
-            return item;
-          }),
-        );
-        resolved.push(...batch);
+      let startPage = 1;
+      let step = 1;
+      if (targetSeason === "FALL") {
+        startPage = Math.min(yearTotalPages, page);
+        step = 1;
+      } else if (targetSeason === "SUMMER") {
+        startPage = Math.min(yearTotalPages, Math.max(1, Math.round(yearTotalPages * 0.42) + (page - 1)));
+        step = 1;
+      } else if (targetSeason === "SPRING") {
+        startPage = Math.min(yearTotalPages, Math.max(1, Math.round(yearTotalPages * 0.68) + (page - 1)));
+        step = 1;
+      } else {
+        // WINTER sits near the end of the chronological year list
+        startPage = Math.max(1, yearTotalPages - (page - 1));
+        step = -1;
       }
 
-      const matching = resolved.filter((item) => item.season === targetSeason);
-      const finalPool = matching.length > 0 ? matching : pool;
-      const unique = Array.from(new Map(finalPool.map((m) => [m.slug, m])).values());
+      const candidatePages: number[] = [startPage];
+      const nextCand = startPage + step;
+      if (nextCand >= 1 && nextCand <= yearTotalPages && nextCand !== startPage) {
+        candidatePages.push(nextCand);
+      }
 
-      items = unique.slice(0, perPage);
-      total = matching.length > 0 ? unique.length : extractTotal(resPage, unique.length, perPage);
+      const pageResponses = await Promise.all(
+        candidatePages.map((p) =>
+          p === 1
+            ? Promise.resolve(resFirst)
+            : fetchAniKoto<any>(`/filter?year=${targetYear}&page=${p}`, { timeoutMs: 6000 }),
+        ),
+      );
 
-      const result = buildPagination(items, page, perPage, total);
-      await cache().set(seasonCacheKey, result, CACHE_TTL.catalog);
-      await cache().set(cacheKey, result, CACHE_TTL.catalog);
+      let pool = pageResponses.flatMap((res) =>
+        extractList(res).map((raw) => mapAniKotoWithFallback(raw, { year: targetYear })),
+      );
+      pool = Array.from(new Map(pool.map((m) => [m.slug, m])).values());
+
+      if (query.type) {
+        pool = pool.filter((item) => item.type === query.type);
+      }
+
+      // Enrich candidates in small batches of 6 via cached getAnimeBySlug until we fill the page
+      const matched: AnimeSummary[] = [];
+      const toCheck = pool.slice(0, 24);
+      const genreNeedle = query.genre?.trim().toLowerCase();
+
+      for (let i = 0; i < toCheck.length && matched.length < perPage; i += 6) {
+        const batch = await Promise.all(
+          toCheck.slice(i, i + 6).map(async (item) => {
+            try {
+              const info = await getAnimeBySlug(item.slug);
+              if (!info) return null;
+              const resolvedSeason = info.season ?? item.season;
+              if (resolvedSeason !== targetSeason) return null;
+              if (query.status && info.status !== query.status) return null;
+              if (
+                genreNeedle &&
+                !info.genres.some(
+                  (g) => g.toLowerCase().replace(/[^a-z0-9]+/g, "-") === genreNeedle,
+                )
+              ) {
+                return null;
+              }
+              return {
+                ...item,
+                type: info.type || item.type,
+                status: info.status || item.status,
+                year: info.year ?? targetYear,
+                season: targetSeason,
+                score: info.score ?? item.score,
+                genres: info.genres.length ? info.genres : item.genres,
+                totalEpisodes: info.totalEpisodes ?? item.totalEpisodes,
+              };
+            } catch {
+              return null;
+            }
+          }),
+        );
+        for (const item of batch) {
+          if (item) matched.push(item);
+        }
+      }
+
+      let finalItems = Array.from(new Map(matched.map((m) => [m.slug, m])).values());
+      if (query.sort === "rating") {
+        finalItems = [...finalItems].sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
+      } else if (query.sort === "alphabetical") {
+        finalItems = [...finalItems].sort((a, b) => a.title.localeCompare(b.title, "id"));
+      }
+
+      items = finalItems.slice(0, perPage);
+      const hasMorePages =
+        step === 1
+          ? startPage < yearTotalPages && finalItems.length >= Math.min(6, perPage)
+          : startPage > 1 && finalItems.length >= Math.min(6, perPage);
+      total = hasMorePages ? page * perPage + perPage : (page - 1) * perPage + items.length;
+
+      const result = buildPagination(items, page, perPage, Math.max(total, items.length));
+      if (items.length > 0) {
+        await cache().set(seasonCacheKey, result, 900);
+        await cache().set(cacheKey, result, 900);
+      }
       return result;
     } else if (query.genre || query.year || query.status || query.type) {
-      if (query.genre && !query.year && !query.status && !query.type) {
-        const genreSlug = query.genre.trim().toLowerCase();
-        const res = await fetchAniKoto<any>(
-          `/genre/${encodeURIComponent(genreSlug)}?page=${page}`,
-        );
+      const genreSlug = query.genre?.trim().toLowerCase();
+      const typeLower = query.type?.toLowerCase();
+      const statusRouteMap: Record<AnimeStatus, string> = {
+        COMPLETED: "/status/completed",
+        ONGOING: "/status/ongoing",
+        UPCOMING: "/status/upcoming",
+      };
+      const filterStatusMap: Record<AnimeStatus, string> = {
+        COMPLETED: "Finished Airing",
+        ONGOING: "Currently Airing",
+        UPCOMING: "Not yet aired",
+      };
+      // Upstream /filter mishandles these genres (returns 315 unfiltered pages or truncated lists);
+      // dedicated /genre/:slug handles all of them accurately.
+      const DIRECT_GENRE_SLUGS = new Set([
+        "ecchi",
+        "erotica",
+        "hentai",
+        "slice-of-life",
+        "sci-fi",
+        "martial-arts",
+        "super-power",
+      ]);
+
+      if (genreSlug && !query.year && !query.status && !query.type) {
+        const res = await fetchAniKoto<any>(`/genre/${encodeURIComponent(genreSlug)}?page=${page}`);
         items = extractList(res).map(mapAniKotoItemToSummary);
+        total = extractTotal(res, items.length, perPage);
+      } else if (typeLower && !genreSlug && !query.year && !query.status) {
+        const res = await fetchAniKoto<any>(`/type/${encodeURIComponent(typeLower)}?page=${page}`);
+        items = extractList(res).map((raw) =>
+          mapAniKotoWithFallback(raw, { type: query.type }),
+        );
+        total = extractTotal(res, items.length, perPage);
+      } else if (query.status && !genreSlug && !query.year && !typeLower) {
+        const res = await fetchAniKoto<any>(`${statusRouteMap[query.status]}?page=${page}`);
+        items = extractList(res).map((raw) =>
+          mapAniKotoWithFallback(raw, { status: query.status }),
+        );
+        total = extractTotal(res, items.length, perPage);
+      } else if (genreSlug && DIRECT_GENRE_SLUGS.has(genreSlug)) {
+        const res = await fetchAniKoto<any>(`/genre/${encodeURIComponent(genreSlug)}?page=${page}`);
+        items = extractList(res).map((raw) =>
+          mapAniKotoWithFallback(raw, {
+            type: query.type,
+            status: query.status,
+            year: query.year,
+          }),
+        );
         total = extractTotal(res, items.length, perPage);
       } else {
-        const params = new URLSearchParams();
-        params.set("page", String(page));
-        if (query.genre) params.set("genre", query.genre.trim().toLowerCase());
-        if (query.year) params.set("year", String(query.year));
-        if (query.status === "COMPLETED") params.set("status", "finished-airing");
-        else if (query.status === "ONGOING") params.set("status", "currently-airing");
-        else if (query.status === "UPCOMING") params.set("status", "not-yet-aired");
+        // Build /filter with ONLY working upstream params (never pass broken `type=` to /filter)
+        const buildFilterUrl = (p: number) => {
+          const params = new URLSearchParams();
+          params.set("page", String(p));
+          if (genreSlug) params.set("genre", genreSlug);
+          if (query.year) params.set("year", String(query.year));
+          if (query.status) params.set("status", filterStatusMap[query.status]);
+          return `/filter?${params.toString()}`;
+        };
+
+        const res = await fetchAniKoto<any>(buildFilterUrl(page));
+        let mapped = extractList(res).map((raw) =>
+          mapAniKotoWithFallback(raw, { status: query.status, year: query.year }),
+        );
 
         if (query.type) {
-          const typeLower = query.type.toLowerCase();
-          if (["tv", "movie", "ova", "ona", "special", "music"].includes(typeLower)) {
-            params.set("type", typeLower);
+          let filtered = mapped.filter((item) => item.type === query.type);
+          const apiTotalPages = Number(res?.results?.totalPages ?? 1) || 1;
+          if (filtered.length < perPage && page < apiTotalPages) {
+            const resNext = await fetchAniKoto<any>(buildFilterUrl(page + 1));
+            const nextMapped = extractList(resNext)
+              .map((raw) =>
+                mapAniKotoWithFallback(raw, { status: query.status, year: query.year }),
+              )
+              .filter((item) => item.type === query.type);
+            filtered = Array.from(
+              new Map([...filtered, ...nextMapped].map((m) => [m.slug, m])).values(),
+            );
           }
+          items = filtered;
+          total = filtered.length > 0 ? Math.max(filtered.length, page * perPage) : 0;
+        } else {
+          items = mapped;
+          total = extractTotal(res, items.length, perPage);
         }
-
-        const res = await fetchAniKoto<any>(`/filter?${params.toString()}`);
-        items = extractList(res).map(mapAniKotoItemToSummary);
-        total = extractTotal(res, items.length, perPage);
       }
     } else if (query.sort === "newest") {
       const res = await fetchAniKoto<any>(`/new-release?page=${page}`);
@@ -1065,6 +1205,15 @@ export async function listGenres(): Promise<GenreDto[]> {
     { name: "Parody", slug: "parody" },
     { name: "Game", slug: "game" },
     { name: "Harem", slug: "harem" },
+    { name: "Ecchi", slug: "ecchi" },
+    { name: "Erotica", slug: "erotica" },
+    { name: "Hentai", slug: "hentai" },
+    { name: "Shoujo", slug: "shoujo" },
+    { name: "Josei", slug: "josei" },
+    { name: "Samurai", slug: "samurai" },
+    { name: "Space", slug: "space" },
+    { name: "Police", slug: "police" },
+    { name: "Suspense", slug: "suspense" },
   ];
 
   return GENRE_LIST.map((g) => ({
